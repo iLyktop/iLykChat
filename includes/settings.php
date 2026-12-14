@@ -68,11 +68,17 @@ const SITE_SETTING_DEFAULTS = [
     'ai_reasoning_effort'     => 'high',      // '' | low | medium | high
     'ai_system_prompt'        => '',          // 留空使用 defaults/ai_prompt.txt
 
-    // Web Push / VAPID
+    // Web Push / VAPID + 双模式实时推送（Go WebSocket / FCM / ntfy）
     'push_enabled'            => '1',
     'vapid_subject'           => 'mailto:admin@example.com',
     'vapid_public_key'        => '',
     'vapid_private_key'       => '',
+    'ws_gateway_url'          => '',          // 公网 WebSocket 地址，如 wss://ws.example.com/ws
+    'ws_internal_url'         => '',          // PHP 通知 Go 网关的内网地址，如 http://127.0.0.1:18080/notify
+    'fcm_project_id'          => '',          // 可选：Firebase Project ID（海外/有 GMS 手机优先走 FCM）
+    'fcm_service_account_json'=> '',          // 可选：Firebase Service Account JSON（用于 FCM HTTP v1）
+    'ntfy_url'                => '',          // 可选：ntfy 推送地址（零 GMS 备用通知）
+    'ntfy_token'              => '',
 
     // 安全与功能开关
     'allow_register'          => '1',
@@ -92,7 +98,14 @@ const SITE_SECRET_KEYS = [
     'custom_upload_extra',
     'ai_api_key',
     'vapid_private_key',
+    'fcm_service_account_json',
+    'ntfy_token',
 ];
+
+function site_settings_cache_file(): string {
+    $d = function_exists('app_cache_dir') ? app_cache_dir() : '';
+    return $d !== '' ? $d . '/site_settings.json' : '';
+}
 
 function site_settings_all(bool $forceReload = false): array {
     if (!$forceReload && isset($GLOBALS['__site_settings']) && is_array($GLOBALS['__site_settings'])) {
@@ -100,13 +113,28 @@ function site_settings_all(bool $forceReload = false): array {
     }
     $vals = SITE_SETTING_DEFAULTS;
     if (app_is_installed()) {
+        $cf = site_settings_cache_file();
+        if (!$forceReload && $cf !== '' && is_file($cf)) {
+            $cached = json_decode((string)@file_get_contents($cf), true);
+            if (is_array($cached)) {
+                foreach ($cached as $k => $v) {
+                    if (array_key_exists($k, $vals)) $vals[$k] = (string)$v;
+                }
+                return $GLOBALS['__site_settings'] = $vals;
+            }
+        }
         try {
             $st = db()->query('SELECT k, v FROM site_settings');
+            $dbRows = [];
             foreach ($st->fetchAll() as $r) {
                 $k = (string)$r['k'];
                 if (array_key_exists($k, $vals)) {
                     $vals[$k] = (string)$r['v'];
+                    $dbRows[$k] = (string)$r['v'];
                 }
+            }
+            if ($cf !== '') {
+                @file_put_contents($cf, json_encode($dbRows, JSON_UNESCAPED_UNICODE), LOCK_EX);
             }
         } catch (Throwable $e) {
             // 表尚未初始化时安全回退默认值
@@ -148,6 +176,8 @@ function site_save_settings(array $kv, ?PDO $pdo = null): int {
         $saved++;
     }
     unset($GLOBALS['__site_settings']);
+    $cf = site_settings_cache_file();
+    if ($cf !== '' && is_file($cf)) @unlink($cf);
     return $saved;
 }
 
@@ -183,7 +213,7 @@ function site_brand(): array {
 }
 
 /**
- * 下发给前端的公开配置（不含任何密钥）
+ * 下发给前端与原生 App 的公开配置（不含任何密钥）
  */
 function site_public_config(): array {
     $b = site_brand();
@@ -193,6 +223,8 @@ function site_public_config(): array {
     $pushConfigured = site_setting_bool('push_enabled', true)
         && site_setting('vapid_public_key') !== ''
         && site_setting('vapid_private_key') !== '';
+    $fcmConfigured = site_setting('fcm_project_id') !== ''
+        && site_setting('fcm_service_account_json') !== '';
 
     return [
         'brand'            => $b,
@@ -202,6 +234,8 @@ function site_public_config(): array {
         'captcha_enabled'  => site_setting_bool('captcha_enabled', true),
         'push_enabled'     => $pushConfigured,
         'vapid_public_key' => $pushConfigured ? site_setting('vapid_public_key') : '',
+        'ws_gateway_url'   => trim(site_setting('ws_gateway_url')),
+        'fcm_enabled'      => $fcmConfigured,
         'upload_max_mb'    => site_setting_int('upload_max_mb', 32, 1, 100),
         'upload_driver'    => site_setting('upload_driver', 'local'),
         'bing_enabled'     => site_setting_bool('bing_enabled', true),

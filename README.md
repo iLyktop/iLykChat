@@ -34,8 +34,8 @@
 | 👥 **通讯录 & 扫码名片** | 账号 ID 搜索、好友备注、拉黑/解封、拼音首字母分组与拼音搜索；支持生成个人与群聊二维码，站内扫一扫直达加好友/入群，外部扫码自动引导落地页（`qr.php`） |
 | 🌐 **朋友圈社交** | 最多 9 图动态、5 种细粒度可见范围（完全公开 / 仅好友 / 给谁看 / 不给谁看 / 私密）、全局黑/白名单、动态置顶、自定义主页背景、点赞与附图评论 |
 | 🤖 **流式 AI 助手** | 兼容任意 OpenAI 格式接口，支持流式输出、**深度思考过程与耗时展示**（`reasoning_content`）、多模态识图、新建对话、编辑重发与自定义 System Prompt |
-| 🔔 **PWA & 离线推送** | 动态 `manifest.php` 与 Service Worker，支持 iOS / Android / 桌面端「添加到主屏幕」及 Web Push（VAPID）锁屏离线消息提醒，内置 `push_fix.php` 一键诊断工具 |
-| 🎨 **三套界面风格** | 内置 **简洁（Simple）**、**新潮（Modern 毛玻璃）**、**液态玻璃（Liquid Glass WebGL 实时折射）** 三套主题，可选必应每日壁纸与聊天背景模糊 |
+| 🔔 **双模式实时推送 & PWA** | Web 端支持 PWA + Web Push；移动端内置 **Go 零依赖 WebSocket 推送网关（`gateway/`，零 PHP 进程占用）** + **2ms 无库信号端点（`sync_ping.php`）** 双模式推送，并可选 Google FCM HTTP v1 与 ntfy 通道 |
+| 🎨 **三套界面风格** | 内置 **简洁（Simple）**、**新潮（Modern 毛玻璃）**、**液态玻璃（Liquid Glass WebGL / Android AGSL 实时折射）** 三套主题，可选必应每日壁纸与聊天背景模糊 |
 | 📢 **弹窗公告 & 站内文档** | 后台可视化发布弹窗公告（支持次数限制、有效时长、允许/禁止「不再提示」、触达与展示统计）；站内公告板、服务条款、推送指南均可在线编辑 |
 | 🛠️ **全能后台与数据导出** | 图形化 `install.php` 安装 + 统一 `admin.php` 后台；支持 **SQLite / MySQL**、**本地 / ImgBB / 自定义图床 API**、**全库 ZIP / SQL / SQLite / 单表 CSV & JSON / 配置 JSON 导入导出** |
 
@@ -79,6 +79,8 @@ iLykChat/
 ├── admin.php              # 统一管理后台（数据管理 / 弹窗公告 / 全站设置 / 备份导出）
 ├── api.php                # 统一 REST API 路由与业务逻辑
 ├── sse.php                # Server-Sent Events 实时消息推送
+├── sync_ping.php          # 移动端超轻量 <2ms 无库信号心跳端点（防打爆 PHP 进程）
+├── gateway/               # 可选 Go 零依赖 WebSocket 推送网关（单二进制承载万级长连接）
 ├── ai_chat.php            # 流式 AI 助手端点（支持识图与深度思考）
 ├── notice.php             # 用户端弹窗公告 API
 ├── manifest.php           # 动态 PWA Manifest

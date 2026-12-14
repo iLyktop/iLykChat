@@ -5,7 +5,7 @@ declare(strict_types=1);
  * includes/schema.php — 统一数据库表结构与幂等迁移（同时支持 MySQL 与 SQLite）
  */
 
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 function ensure_schema(): void {
     static $done = false;
@@ -379,7 +379,28 @@ function run_migrations(?PDO $pdo = null): void {
         PRIMARY KEY (`ann_id`, `user_id`)
     ){$suf}");
 
+    // 10.5 原生 App FCM 推送令牌表（有 GMS 设备优先走 FCM）
+    if ($isSqlite) {
+        mig_exec($pdo, "CREATE TABLE IF NOT EXISTS `fcm_tokens` (
+            `id` INTEGER PRIMARY KEY AUTOINCREMENT,
+            `user_id` INTEGER NOT NULL,
+            `token` TEXT NOT NULL UNIQUE,
+            `platform` VARCHAR(16) NOT NULL DEFAULT 'android',
+            `updated_at` INTEGER NOT NULL DEFAULT 0
+        )");
+    } else {
+        mig_exec($pdo, "CREATE TABLE IF NOT EXISTS `fcm_tokens` (
+            `id` INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT NOT NULL,
+            `token` VARCHAR(512) NOT NULL,
+            `platform` VARCHAR(16) NOT NULL DEFAULT 'android',
+            `updated_at` BIGINT NOT NULL DEFAULT 0,
+            UNIQUE KEY `uk_fcm_token` (`token`(191))
+        ){$suf}");
+    }
+
     // 11. 唯一索引与查询性能索引
+    mig_index($pdo, 'fcm_tokens', ['user_id'], 'idx_fcm_user');
     mig_index($pdo, 'users', ['account_id'], 'uk_users_account', true);
     mig_index($pdo, 'users', ['email'], 'uk_users_email', true);
     mig_index($pdo, 'groups', ['group_id'], 'uk_groups_gid', true);

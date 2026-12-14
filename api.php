@@ -81,8 +81,10 @@ function dispatch(string $p, string $m): void {
     if (preg_match('#^/api/messages/(\d+)$#', $p, $t)       && $m === 'GET')    { api_get_msgs($uid, (int)$t[1]); return; }
     if (preg_match('#^/api/messages/(\d+)$#', $p, $t)       && $m === 'POST')   { api_send_msg($uid, (int)$t[1]); return; }
 
-    // 群组
+    // 群组与推送
     if ($p === '/api/push/subscribe' && $m === 'POST') { api_push_subscribe($uid); return; }
+    if ($p === '/api/push/fcm'       && $m === 'POST') { api_fcm_register($uid); return; }
+    if ($p === '/api/push/fcm'       && $m === 'DELETE') { api_fcm_unregister($uid); return; }
 
     if ($p === '/api/groups'         && $m === 'POST') { api_create_group($uid); return; }
     if ($p === '/api/groups/peek'    && $m === 'GET')  { api_peek_group($uid); return; }
@@ -990,9 +992,23 @@ function api_send_msg(int $uid, int $fid): void {
         'status'         => 'normal',
         'created_at'     => $now,
     ];
-    notify_users([$fid, $uid]);
-    json_out_then($row, function () use ($uid, $fid, $content) {
+    $senderName = (string)($pdo->query('SELECT username FROM users WHERE id=' . $uid . ' LIMIT 1')->fetchColumn() ?: '新消息');
+    $pushBody = preg_match('/^\[img\].*\[\/img\]$/s', trim($content)) ? '[图片]' : mb_substr($content, 0, 60);
+    notify_users([$uid], 'c');
+    notify_users([$fid], 'c', [
+        'title'     => $senderName,
+        'body'      => $pushBody,
+        'sender_id' => $uid,
+        'chat_type' => 'private',
+        'chat_id'   => $uid,
+    ]);
+    json_out_then($row, function () use ($uid, $fid, $content, $senderName, $pushBody) {
         trigger_push_notification($uid, $fid, $content);
+        $mt = db()->prepare("SELECT 1 FROM chat_flags WHERE user_id=? AND chat_type='private' AND chat_id=? AND muted=1 LIMIT 1");
+        $mt->execute([$fid, $uid]);
+        if (!$mt->fetchColumn()) {
+            trigger_mobile_push($fid, $senderName, $pushBody, ['chat_type' => 'private', 'chat_id' => $uid]);
+        }
     });
 }
 
@@ -1312,9 +1328,29 @@ function api_send_group_msg(int $uid, int $gid): void {
         'created_at'     => $now,
         'sender_name'    => $me['username'],
     ];
-    // 先把消息返回给发送者，再异步查询群成员并写 SSE 信号文件，减少发消息延迟
-    json_out_then($row, function () use ($gid) {
-        notify_users(group_active_ids($gid));
+    json_out_then($row, function () use ($gid, $uid, $content, $me) {
+        $ids = group_active_ids($gid);
+        $gName = (string)(db()->query('SELECT name FROM `groups` WHERE id=' . $gid . ' LIMIT 1')->fetchColumn() ?: '群聊');
+        $body = preg_match('/^\[img\].*\[\/img\]$/s', trim($content)) ? '[图片]' : mb_substr($content, 0, 60);
+        $preview = $me['username'] . ': ' . $body;
+        notify_users([$uid], 'c');
+        $others = array_values(array_filter($ids, fn($x) => $x !== $uid));
+        if ($others) {
+            notify_users($others, 'c', [
+                'title'     => $gName,
+                'body'      => $preview,
+                'sender_id' => $uid,
+                'chat_type' => 'group',
+                'chat_id'   => $gid,
+            ]);
+            foreach ($others as $rid) {
+                $mt = db()->prepare("SELECT 1 FROM chat_flags WHERE user_id=? AND chat_type='group' AND chat_id=? AND muted=1 LIMIT 1");
+                $mt->execute([$rid, $gid]);
+                if (!$mt->fetchColumn()) {
+                    trigger_mobile_push($rid, $gName, $preview, ['chat_type' => 'group', 'chat_id' => $gid]);
+                }
+            }
+        }
     });
 }
 
@@ -1607,6 +1643,29 @@ function api_push_subscribe(int $uid): void {
         ['endpoint'],
         ['user_id', 'p256dh', 'auth']
     );
+    json_out(['ok' => true]);
+}
+
+function api_fcm_register(int $uid): void {
+    $b = body();
+    $token = trim((string)($b['token'] ?? ''));
+    $plat  = trim((string)($b['platform'] ?? 'android')) ?: 'android';
+    if ($token === '' || strlen($token) > 500) err_out('无效 FCM 令牌');
+    db_upsert('fcm_tokens', [
+        'user_id'    => $uid,
+        'token'      => $token,
+        'platform'   => $plat,
+        'updated_at' => time(),
+    ], ['token'], ['user_id', 'platform', 'updated_at']);
+    json_out(['ok' => true]);
+}
+
+function api_fcm_unregister(int $uid): void {
+    $b = body();
+    $token = trim((string)($b['token'] ?? ''));
+    if ($token !== '') {
+        db()->prepare('DELETE FROM fcm_tokens WHERE user_id=? AND token=?')->execute([$uid, $token]);
+    }
     json_out(['ok' => true]);
 }
 

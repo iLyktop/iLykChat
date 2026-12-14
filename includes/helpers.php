@@ -238,20 +238,162 @@ function group_active_ids(int $gid): array {
     return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
 }
 
-// ──────────────── 实时信号（SSE 零轮询唤醒） ────────────────
-function notify_users(array $uids, string $types = 'c'): void {
+// ──────────────── 实时信号（文件信号 + Go WebSocket 网关双推送） ────────────────
+function ws_gateway_notify(array $payload): void {
+    $url = trim(site_setting('ws_internal_url'));
+    if ($url === '' || !function_exists('curl_init')) return;
+    $tok = hash('sha256', 'ws-internal|' . jwt_secret());
+    $ch = curl_init($url);
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_CONNECTTIMEOUT_MS => 150,
+        CURLOPT_TIMEOUT_MS     => 300,
+        CURLOPT_HTTPHEADER     => [
+            'Content-Type: application/json',
+            'X-Internal-Token: ' . $tok,
+        ],
+        CURLOPT_POSTFIELDS     => json_encode($payload, JSON_UNESCAPED_UNICODE),
+    ]);
+    @curl_exec($ch);
+    curl_close($ch);
+}
+
+function notify_users(array $uids, string $types = 'c', ?array $push = null): void {
+    $cleanUids = array_values(array_filter(array_unique(array_map('intval', $uids)), fn($u) => $u > 0));
+    if (!$cleanUids) return;
     $d = app_cache_dir();
-    if ($d === '') return;
-    $v = sprintf('%.6f-%d', microtime(true), mt_rand(0, 99999));
-    foreach (array_unique(array_map('intval', $uids)) as $u) {
-        if ($u <= 0) continue;
-        foreach (str_split($types) as $t) @file_put_contents("$d/sig_{$u}_{$t}", $v, LOCK_EX);
+    if ($d !== '') {
+        $v = sprintf('%.6f-%d', microtime(true), mt_rand(0, 99999));
+        foreach ($cleanUids as $u) {
+            foreach (str_split($types) as $t) @file_put_contents("$d/sig_{$u}_{$t}", $v, LOCK_EX);
+        }
     }
+    $wsPayload = ['uids' => $cleanUids, 'types' => $types];
+    if ($push !== null) $wsPayload['push'] = $push;
+    ws_gateway_notify($wsPayload);
 }
 
 function notify_all(): void {
     $d = app_cache_dir();
     if ($d !== '') @file_put_contents("$d/sig_all", sprintf('%.6f-%d', microtime(true), mt_rand(0, 99999)), LOCK_EX);
+    ws_gateway_notify(['all' => true, 'types' => 'crg']);
+}
+
+/**
+ * 原生移动推送分发：有 GMS/FCM 配置时走 FCM HTTP v1；可选同步推送到 ntfy Webhook
+ */
+function trigger_mobile_push(int $receiverId, string $title, string $body, array $data = []): void {
+    // 1) FCM HTTP v1（若管理员已配置 Service Account 且用户设备已注册 FCM token）
+    $projId = trim(site_setting('fcm_project_id'));
+    $saRaw  = trim(site_setting('fcm_service_account_json'));
+    if ($projId !== '' && $saRaw !== '' && function_exists('curl_init') && function_exists('openssl_sign')) {
+        try {
+            $st = db()->prepare('SELECT token FROM fcm_tokens WHERE user_id=? ORDER BY updated_at DESC LIMIT 5');
+            $st->execute([$receiverId]);
+            $tokens = $st->fetchAll(PDO::FETCH_COLUMN);
+            if ($tokens) {
+                $accessToken = fcm_get_access_token($saRaw);
+                if ($accessToken !== '') {
+                    $endpoint = 'https://fcm.googleapis.com/v1/projects/' . rawurlencode($projId) . '/messages:send';
+                    $strData = [];
+                    foreach ($data as $dk => $dv) $strData[(string)$dk] = (string)$dv;
+                    foreach ($tokens as $tk) {
+                        $ch = curl_init($endpoint);
+                        curl_setopt_array($ch, [
+                            CURLOPT_POST           => true,
+                            CURLOPT_RETURNTRANSFER => true,
+                            CURLOPT_TIMEOUT        => 8,
+                            CURLOPT_HTTPHEADER     => [
+                                'Authorization: Bearer ' . $accessToken,
+                                'Content-Type: application/json',
+                            ],
+                            CURLOPT_POSTFIELDS     => json_encode([
+                                'message' => [
+                                    'token'        => (string)$tk,
+                                    'notification' => ['title' => $title, 'body' => $body],
+                                    'data'         => $strData,
+                                    'android'      => ['priority' => 'HIGH'],
+                                ],
+                            ], JSON_UNESCAPED_UNICODE),
+                        ]);
+                        $resp = curl_exec($ch);
+                        $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                        curl_close($ch);
+                        if ($code === 404 || ($code === 400 && is_string($resp) && str_contains($resp, 'UNREGISTERED'))) {
+                            db()->prepare('DELETE FROM fcm_tokens WHERE token=?')->execute([(string)$tk]);
+                        }
+                    }
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('[fcm] ' . $e->getMessage());
+        }
+    }
+
+    // 2) 可选 ntfy Webhook（零 GMS 备用通知通道）
+    $ntfyUrl = trim(site_setting('ntfy_url'));
+    if ($ntfyUrl !== '' && function_exists('curl_init')) {
+        try {
+            $url = str_replace('{uid}', (string)$receiverId, $ntfyUrl);
+            $hdrs = ['Title: ' . preg_replace('/[\r\n]+/', ' ', $title)];
+            $ntfyTok = trim(site_setting('ntfy_token'));
+            if ($ntfyTok !== '') $hdrs[] = 'Authorization: Bearer ' . $ntfyTok;
+            $ch = curl_init($url);
+            curl_setopt_array($ch, [
+                CURLOPT_POST           => true,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT        => 5,
+                CURLOPT_HTTPHEADER     => $hdrs,
+                CURLOPT_POSTFIELDS     => $body,
+            ]);
+            @curl_exec($ch);
+            curl_close($ch);
+        } catch (Throwable $e) {}
+    }
+}
+
+function fcm_get_access_token(string $saJson): string {
+    $d = app_cache_dir();
+    $cf = $d !== '' ? "$d/fcm_oauth.json" : '';
+    if ($cf !== '' && is_file($cf)) {
+        $c = json_decode((string)@file_get_contents($cf), true);
+        if (is_array($c) && !empty($c['token']) && (int)($c['exp'] ?? 0) > time() + 120) {
+            return (string)$c['token'];
+        }
+    }
+    $sa = json_decode($saJson, true);
+    if (!is_array($sa) || empty($sa['client_email']) || empty($sa['private_key'])) return '';
+    $now = time();
+    $hdr = base64url_encode((string)json_encode(['alg' => 'RS256', 'typ' => 'JWT']));
+    $clm = base64url_encode((string)json_encode([
+        'iss'   => $sa['client_email'],
+        'scope' => 'https://www.googleapis.com/auth/firebase.messaging',
+        'aud'   => 'https://oauth2.googleapis.com/token',
+        'iat'   => $now,
+        'exp'   => $now + 3600,
+    ]));
+    $sig = '';
+    if (!@openssl_sign("$hdr.$clm", $sig, $sa['private_key'], OPENSSL_ALGO_SHA256)) return '';
+    $jwt = "$hdr.$clm." . base64url_encode($sig);
+    $ch = curl_init('https://oauth2.googleapis.com/token');
+    curl_setopt_array($ch, [
+        CURLOPT_POST           => true,
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_TIMEOUT        => 8,
+        CURLOPT_POSTFIELDS     => http_build_query([
+            'grant_type' => 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+            'assertion'  => $jwt,
+        ]),
+    ]);
+    $resp = curl_exec($ch);
+    curl_close($ch);
+    $obj = is_string($resp) ? json_decode($resp, true) : null;
+    $tok = is_array($obj) ? (string)($obj['access_token'] ?? '') : '';
+    if ($tok !== '' && $cf !== '') {
+        @file_put_contents($cf, json_encode(['token' => $tok, 'exp' => $now + 3300]), LOCK_EX);
+    }
+    return $tok;
 }
 
 function sig_read(int $uid): array {

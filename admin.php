@@ -747,19 +747,38 @@ elseif ($page === 'settings') {
     }
 
     elseif ($tab === 'push') {
-        $keys = ['push_enabled', 'vapid_subject', 'vapid_public_key', 'vapid_private_key'];
+        $keys = [
+            'push_enabled', 'vapid_subject', 'vapid_public_key', 'vapid_private_key',
+            'ws_gateway_url', 'ws_internal_url',
+            'fcm_project_id', 'fcm_service_account_json',
+            'ntfy_url', 'ntfy_token',
+        ];
         echo '<form method="post" class="card2">' . $csrfInput
            . '<input type="hidden" name="act" value="save_settings"><input type="hidden" name="back" value="settings"><input type="hidden" name="tab" value="push">'
            . $hiddenKeys($keys);
-        echo '<div class="tip">💡 离线推送基于 Web Push（VAPID），前端会自动读取这里的公钥，无需修改任何代码。</div>';
-        echo '<div class="form-grid">';
-        echo '<div><label>离线推送开关</label><select name="s[push_enabled]"><option value="1"' . ($S['push_enabled'] !== '0' ? ' selected' : '') . '>开启</option><option value="0"' . ($S['push_enabled'] === '0' ? ' selected' : '') . '>关闭</option></select></div>';
+        echo '<div class="tip">💡 支持三层推送体系：① <b>Go WebSocket 实时网关</b>（零 PHP 进程占用，毫秒级推送，未配置时 App 自动降级 <code>sync_ping.php</code> 无库心跳）；② <b>Web Push（VAPID）</b>供浏览器 PWA；③ 可选 <b>Google FCM（有 GMS 手机）</b>与 <b>ntfy（零 GMS 备用通知）</b>。</div>';
+
+        echo '<h3 class="subh" style="margin-top:4px;border:none;padding:0">⚡ Go WebSocket 实时推送网关（防 PHP 长连接卡死）</h3><div class="form-grid">';
+        echo '<div><label>公网 WebSocket 地址（给安卓 App / 前端连接）</label><input name="s[ws_gateway_url]" value="' . h($S['ws_gateway_url']) . '" placeholder="wss://ws.example.com/ws"></div>';
+        echo '<div><label>内网通知地址（PHP 推送事件给 Go 网关）</label><input name="s[ws_internal_url]" value="' . h($S['ws_internal_url']) . '" placeholder="http://127.0.0.1:18080/notify"></div>';
+        echo '</div>';
+
+        echo '<h3 class="subh">🌐 网页 PWA 离线推送（Web Push / VAPID）</h3><div class="form-grid">';
+        echo '<div><label>Web Push 开关</label><select name="s[push_enabled]"><option value="1"' . ($S['push_enabled'] !== '0' ? ' selected' : '') . '>开启</option><option value="0"' . ($S['push_enabled'] === '0' ? ' selected' : '') . '>关闭</option></select></div>';
         echo '<div><label>VAPID Subject（联系邮箱）</label><input name="s[vapid_subject]" value="' . h($S['vapid_subject']) . '" placeholder="mailto:admin@example.com"></div>';
         echo '</div>';
         echo '<label>VAPID Public Key（公钥）</label><input name="s[vapid_public_key]" value="' . h($S['vapid_public_key']) . '">';
         echo '<label>VAPID Private Key（私钥，严格保密）</label><input name="s[vapid_private_key]" type="password" value="' . h($S['vapid_private_key']) . '">';
-        echo '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="b ok">💾 保存推送配置</button></div></form>';
-        echo '<form method="post" class="card2" onsubmit="return confirm(\'重新生成后，现有用户需重新授权推送通知，确定？\')">' . $csrfInput
+
+        echo '<h3 class="subh">📱 原生 App 推送扩展（可选：Google FCM + 零 GMS ntfy）</h3><div class="form-grid">';
+        echo '<div><label>Firebase Project ID（有 GMS 手机优先走 FCM）</label><input name="s[fcm_project_id]" value="' . h($S['fcm_project_id']) . '" placeholder="选填，例如 my-chat-app"></div>';
+        echo '<div><label>ntfy 推送地址（零 GMS 备用，支持 {uid} 占位）</label><input name="s[ntfy_url]" value="' . h($S['ntfy_url']) . '" placeholder="选填，如 https://ntfy.sh/ilykchat_{uid}"></div>';
+        echo '<div><label>ntfy Bearer Token（选填）</label><input name="s[ntfy_token]" type="password" value="' . h($S['ntfy_token']) . '"></div>';
+        echo '</div>';
+        echo '<label>Firebase Service Account JSON（FCM HTTP v1 凭据，选填）</label><textarea name="s[fcm_service_account_json]" rows="4" placeholder="粘贴 Firebase 控制台下载的 service-account.json 内容">' . h($S['fcm_service_account_json']) . '</textarea>';
+
+        echo '<div style="display:flex;gap:10px;margin-top:12px;flex-wrap:wrap"><button class="b ok">💾 保存全部推送配置</button></div></form>';
+        echo '<form method="post" class="card2" onsubmit="return confirm(\'重新生成后，现有网页用户需重新授权推送通知，确定？\')">' . $csrfInput
            . '<input type="hidden" name="act" value="gen_vapid"><input type="hidden" name="back" value="settings"><input type="hidden" name="tab" value="push">'
            . '<div class="row1"><b>🔑 重新生成 VAPID 密钥对</b><span class="dim">使用服务器 OpenSSL 自动生成全新安全公私钥</span><button class="b" style="margin-left:auto">一键生成新密钥</button></div></form>';
     }
