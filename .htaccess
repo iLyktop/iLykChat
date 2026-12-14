@@ -1,0 +1,29 @@
+# 禁止目录列表
+Options -Indexes
+
+# 保护私有数据目录、内部模块、备份与配置文件（Apache 生效；Nginx 请参考 README.md）
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(data|includes|defaults|backup)/ - [F,L]
+    RewriteRule ^\. - [F,L]
+</IfModule>
+
+<FilesMatch "\.(sqlite|sqlite-wal|sqlite-shm|sql|pem|lock|log|zip|tar|gz|bak)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+<FilesMatch "^(composer\.json|composer\.lock|config\.example\.php)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
