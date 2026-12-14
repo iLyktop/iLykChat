@@ -1252,7 +1252,7 @@ function api_get_group(int $uid, int $gid): void {
         "SELECT u.id,u.username,u.account_id,u.gender,u.avatar,gm.role,gm.status
          FROM group_members gm JOIN users u ON u.id=gm.user_id
          WHERE gm.group_id=? AND gm.status='active'
-         ORDER BY FIELD(gm.role,'owner','admin','member'), u.username"
+         ORDER BY CASE gm.role WHEN 'owner' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END, u.username"
     );
     $mem->execute([$gid]);
     json_out(array_merge($g, ['my_role' => $me['role'], 'members' => $mem->fetchAll()]));
