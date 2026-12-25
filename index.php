@@ -4,6 +4,18 @@ ensure_schema();
 $brand  = site_brand();
 $pubCfg = site_public_config();
 $eh = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+$assetUrl = static function (string $file): string {
+    $dot = strrpos($file, '.');
+    $srcPath = __DIR__ . '/' . $file;
+    if ($dot !== false) {
+        $min = substr($file, 0, $dot) . '.min' . substr($file, $dot);
+        $minPath = __DIR__ . '/' . $min;
+        if (is_file($minPath) && (!is_file($srcPath) || filemtime($minPath) >= filemtime($srcPath))) {
+            return $min . '?v=' . filemtime($minPath);
+        }
+    }
+    return $file . '?v=' . (@filemtime($srcPath) ?: time());
+};
 header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
 header("Pragma: no-cache");
 header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
@@ -16,7 +28,7 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
 <style>html,body{background:#F0F2F5}</style>
 <title><?= $eh($brand['name']) ?></title>
 <script>window.__SITE_CONFIG__=<?= json_encode($pubCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
-<link rel="stylesheet" href="style.css?v=<?php echo filemtime(__DIR__.'/style.css'); ?>">
+<link rel="stylesheet" href="<?= $eh($assetUrl('style.css')) ?>">
 <script>
 /* 【修复】已登录用户进站时，先于首帧渲染隐藏登录页、直接显示聊天界面，
    避免每次访问都闪现登录页。注意本 <style> 必须位于 style.css 之后注入
@@ -122,8 +134,8 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
   else startLibs();
 })();
 </script>
-<script src="app.js?v=<?php echo filemtime(__DIR__.'/app.js'); ?>" defer onerror="(function(){try{var t=document.getElementById('toast');if(t){t.textContent='脚本 app.js 加载失败：可能被浏览器拦截，请检查广告拦截/网站设定后刷新';t.classList.add('on');}}catch(e){}})()"></script>
-<script src="notice_popup.js?v=<?php echo @filemtime(__DIR__.'/notice_popup.js') ?: time(); ?>" defer></script>
+<script src="<?= $eh($assetUrl('app.js')) ?>" defer onerror="(function(){try{var t=document.getElementById('toast');if(t){t.textContent='脚本 app.js 加载失败：可能被浏览器拦截，请检查广告拦截/网站设定后刷新';t.classList.add('on');}}catch(e){}})()"></script>
+<script src="<?= $eh($assetUrl('notice_popup.js')) ?>" defer></script>
 </head>
 <body>
 

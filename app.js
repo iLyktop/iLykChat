@@ -4724,7 +4724,7 @@ document.getElementById('push-reauth-btn').onclick = async function(){
     }
     var p = await Notification.requestPermission();
     if(p !== 'granted'){ toast('未授权'); btn.disabled = false; btn.textContent = origTxt; return; }
-    var reg = await navigator.serviceWorker.register('/sw.js?v=' + Date.now());
+    var reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
     await reg.update();
     var oldSub = await reg.pushManager.getSubscription();
     if(oldSub) await oldSub.unsubscribe();
@@ -5114,6 +5114,17 @@ return `<div class="moment-card"><div class="moment-av" style="${av.sty};cursor:
        看门狗会给出提示并尝试绕过缓存重新加载脚本自愈。
        ============================================================ */
     window.__APP_READY__ = true;
+
+    (function registerAppSW(){
+      if(!('serviceWorker' in navigator))return;
+      var go=function(){
+        setTimeout(function(){
+          navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'}).catch(function(){});
+        },500);
+      };
+      if(document.readyState==='complete')go();
+      else window.addEventListener('load',go);
+    })();
 
 /* ============================================================
 【ILYK_QR_V4 补丁④】扫码 / 我的二维码 自愈版（追加在文件末尾）

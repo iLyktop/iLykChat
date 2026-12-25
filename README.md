@@ -38,6 +38,7 @@
 | 🎨 **三套界面风格** | 内置 **简洁（Simple）**、**新潮（Modern 毛玻璃）**、**液态玻璃（Liquid Glass WebGL / Android AGSL 实时折射）** 三套主题，可选必应每日壁纸与聊天背景模糊 |
 | 📢 **弹窗公告 & 站内文档** | 后台可视化发布弹窗公告（支持次数限制、有效时长、允许/禁止「不再提示」、触达与展示统计）；站内公告板、服务条款、推送指南均可在线编辑 |
 | 🛠️ **全能后台与数据导出** | 图形化 `install.php` 安装 + 统一 `admin.php` 后台；支持 **SQLite / MySQL**、**本地 / ImgBB / 自定义图床 API**、**全库 ZIP / SQL / SQLite / 单表 CSV & JSON / 配置 JSON 导入导出** |
+| ⚡ **首屏加速 & SW 秒开** | 内置 **Service Worker App Shell 缓存（`sw.js`）**（二次打开绕过境外源站延迟本地秒开，后台静默更新并预热新版资源）、**`.min.*` 压缩资源按 `filemtime` 自动选用与源码兜底**、30 天静态资源长缓存与首屏请求错峰 |
 
 ---
 
@@ -47,6 +48,24 @@
 
 - **SQLite（推荐 · 零配置）**：自动开启 `WAL` 并发模式与 `busy_timeout`，本地磁盘直连、读取极快、单文件极易迁移备份；若上级目录可写，向导会自动推荐将库文件存放在网站公开目录之外。
 - **MySQL / MariaDB**：标准 PDO 预处理连接，空闲长连接自动释放数据库连接，适配共享主机与独立数据库服务器。
+
+---
+
+## 🚀 前端性能与秒开优化
+
+针对跨区 / 境外服务器访问延迟做了多层首屏优化，同时保持零构建门槛：
+
+- **Service Worker App Shell 缓存（`sw.js`）**：面向全部访客延迟注册（完整保留 Web Push 离线推送）。
+  - 页面壳（`/`、`index.php`）采用 **Stale-While-Revalidate**：二次打开直接从本地 Cache Storage 瞬时渲染，后台静默校验更新并自动预热新版 `?v=` 资源（仅当返回包含 `id="app"` 的正常 HTML 时才写入缓存）；
+  - 带 `?v=` 版本号的 `.css` / `.js` 采用 **Cache-First**；图片/图标等静态媒体采用 **Stale-While-Revalidate**；
+  - 所有 `/api`、`/sse`、`/ai_*`、`/notice`、`/captcha`、`/bing`、`/qr`、`/admin`、`/install`、`/download/`、`/data/` 等动态与下载路径严格绕过缓存；`.htaccess` 对 `sw.js` 禁用缓存（`no-store, no-cache, must-revalidate, max-age=0`），确保更新即时生效。
+- **生产压缩包自动选用与免构建回退（`*.min.*`）**：仓库同时保留可读源码（`app.js`、`style.css`、`notice_popup.js`）与预构建压缩包（`app.min.js`、`style.min.css`、`notice_popup.min.js`，Brotli 传输减少约 **28%**）。`index.php` 会自动对比 `filemtime`，仅在 `.min.*` 不早于源文件时选用压缩版；**直接修改源文件不重新构建也会自动回退源码生效**。二次开发后如需更新压缩包：
+  ```bash
+  npx terser app.js --compress --mangle --output app.min.js
+  npx terser notice_popup.js --compress --mangle --output notice_popup.min.js
+  npx esbuild style.css --minify --outfile=style.min.css
+  ```
+- **关键路径与静态资源瘦身**：已将 `lggc.min.css` 合并进主样式表消除阻塞请求、重排 `<head>` 关键路径并延迟非核心脚本、大幅压缩 `logo.jpeg` / `favicon.ico`、错峰首屏非关键请求，并通过 `.htaccess` 为静态资源启用 30 天长缓存。
 
 ---
 
@@ -74,7 +93,10 @@
 
 ```text
 iLykChat/
-├── index.php              # 主聊天应用入口（动态注入站点配置与品牌）
+├── index.php              # 主聊天应用入口（动态注入站点配置与品牌，按 mtime 自动选用 .min.*）
+├── app.js / style.css     # 前端可读源码（含 notice_popup.js）
+├── *.min.js / *.min.css   # 预构建生产压缩包（app.min.js / style.min.css / notice_popup.min.js）
+├── sw.js                  # Service Worker（App Shell 秒开缓存 + 静态资源缓存 + Web Push）
 ├── install.php            # 图形化安装向导（支持 SQLite / MySQL，安装后自动锁定）
 ├── admin.php              # 统一管理后台（数据管理 / 弹窗公告 / 全站设置 / 备份导出）
 ├── api.php                # 统一 REST API 路由与业务逻辑
