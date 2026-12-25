@@ -46,25 +46,27 @@
         } catch (e) { return ''; }
     }
 
-    /* 1. 拉取列表 */
-    fetch(API_BASE + 'notice.php?action=list', {
-        headers: { 'Authorization': 'Bearer ' + token }
-    }).then(function (r) {
-        if (!r.ok) return null;
-        return r.json();
-    }).then(function (list) {
-        if (!list || !Array.isArray(list) || !list.length) return;
-        var i = 0;
-        function next() {
-            if (i >= list.length) return;
-            var a = list[i++];
-            show(a, next);
-        }
-        next();
-    }).catch(function (e) {
-        /* 静默失败：公告弹窗不应影响主功能 */
-        try { console.warn('[notice] 拉取失败', e); } catch (e2) {}
-    });
+    /* 1. 错峰拉取列表（避免启动瞬间与 /api/chats 争抢 PHP worker） */
+    setTimeout(function () {
+        fetch(API_BASE + 'notice.php?action=list', {
+            headers: { 'Authorization': 'Bearer ' + token }
+        }).then(function (r) {
+            if (!r.ok) return null;
+            return r.json();
+        }).then(function (list) {
+            if (!list || !Array.isArray(list) || !list.length) return;
+            var i = 0;
+            function next() {
+                if (i >= list.length) return;
+                var a = list[i++];
+                show(a, next);
+            }
+            next();
+        }).catch(function (e) {
+            /* 静默失败：公告弹窗不应影响主功能 */
+            try { console.warn('[notice] 拉取失败', e); } catch (e2) {}
+        });
+    }, 450);
 
     /* 2. 渲染单条 */
     function show(a, onClose) {

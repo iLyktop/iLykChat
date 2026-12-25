@@ -12,157 +12,10 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<script>
-/* ============================================================
-   浏览器兼容性提示（独立脚本，不依赖 app.js / 任何库，老内核可执行）
-   - Chromium 内核 < 87  → 提示渲染可能异常
-   - iOS < 15.4          → 提示渲染可能异常
-   - iOS 15.4 ~ 16.3     → 提示无法离线推送
-   - IE / 旧 Edge        → 提示不支持
-   用户可选「7天内不再提示」或「知道了」永久关闭
-   ============================================================ */
-(function () {
-  'use strict';
-  try {
-    var LS_OFF = 'ilyk_compat_off';       // 永久关闭标记
-    var LS_SNOOZE = 'ilyk_compat_snooze'; // 7 天免打扰截止时间戳
-    if (localStorage.getItem(LS_OFF) === '1') return;
-    var snooze = parseInt(localStorage.getItem(LS_SNOOZE) || '0', 10);
-    if (snooze && Date.now() < snooze) return;
-
-    var ua = navigator.userAgent || '';
-    if (/bot|spider|crawl|headless/i.test(ua)) return;
-
-    var msg = '';
-
-    /* ---- IE / 旧 Edge：完全不支持 ---- */
-    if (/MSIE|Trident/.test(ua)) {
-      msg = '你的浏览器（IE / 旧版 Edge）已不受支持，无法正常使用本站。请更换最新版 Chrome 或 Edge 浏览器。';
-    }
-    /* ---- iOS / iPadOS（含 iPad 桌面 UA 探测）---- */
-    else if (/iPhone|iPod|iPad/.test(ua)
-      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
-      var m = ua.match(/OS (\d+)_(\d+)(?:_(\d+))?/);
-      if (m) {
-        var iv = parseInt(m[1], 10) * 100 + parseInt(m[2] || '0', 10); // 16_4 -> 1604
-        if (iv < 1504) {
-          msg = '检测到你的 iOS 系统版本较低，页面可能无法正常渲染。建议升级系统后使用 Safari，或安装最新版 Chrome。';
-        } else if (iv < 1604) {
-          msg = '检测到你的 iOS 版本低于 16.4：页面可正常使用，但无法接收离线消息推送。如需推送，请升级系统，并将本站「添加到主屏幕」后开启通知。';
-        }
-      }
-    }
-    /* ---- Chromium 内核（Chrome / 新 Edge / 国产套壳浏览器）---- */
-    else {
-      var cv = 0;
-      var ed = ua.match(/Edg(?:e|A|iOS)?\/(\d+)\./);   // Edge 用自己的版本号
-      var ch = ua.match(/(?:Chrome|Chromium)\/(\d+)\./); // 其它套壳读真实内核版本
-      if (ed) cv = parseInt(ed[1], 10);
-      else if (ch) cv = parseInt(ch[1], 10);
-
-      if (cv && cv < 87) {
-        msg = '检测到你的浏览器内核版本过低（Chromium ' + cv + '），页面可能无法正常渲染、部分功能不可用。建议升级浏览器，或换用最新版 Chrome / Edge。';
-      }
-      /* 可选：87 ~ 107 给个温和提示（把注释去掉即启用）
-      else if (cv && cv < 108) {
-        msg = '你的浏览器版本稍旧，绝大部分功能可正常使用，个别细节显示可能略有偏差，建议有空时升级浏览器。';
-      }
-      */
-      else if (!cv) {
-        /* ---- Firefox 兜底 ---- */
-        var fv = parseInt((ua.match(/Firefox\/(\d+)/) || [])[1] || '0', 10);
-        if (fv && fv < 63) {
-          msg = '检测到你的 Firefox 版本过低，页面布局可能异常。建议升级到最新版 Firefox。';
-        }
-      }
-    }
-
-    if (!msg) return;
-
-    /* ---- 注入样式 ---- */
-    var css = document.createElement('style');
-    css.textContent =
-      '#ilyk-compat{position:fixed;top:0;left:0;right:0;z-index:2147483000;' +
-      'background:linear-gradient(135deg,#FFF7E6,#FFFBEB);border-bottom:1px solid #FDE68A;' +
-      'box-shadow:0 4px 16px rgba(0,0,0,.12);' +
-      'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;' +
-      'color:#92400E;font-size:13px;line-height:1.5;' +
-      'padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;display:none;}' +
-      '#ilyk-compat.on{display:block;}' +
-      '#ilyk-compat .row{max-width:720px;margin:0 auto;display:flex;align-items:flex-start;gap:10px;}' +
-      '#ilyk-compat .ico{font-size:18px;flex-shrink:0;line-height:1.3;}' +
-      '#ilyk-compat .txt{flex:1;min-width:0;font-weight:600;word-break:break-word;}' +
-      '#ilyk-compat .btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}' +
-      '#ilyk-compat button{border:none;border-radius:8px;padding:6px 14px;font-size:12.5px;' +
-      'font-weight:700;cursor:pointer;font-family:inherit;}' +
-      '#ilyk-compat .b7{background:#92400E;color:#fff;}' +
-      '#ilyk-compat .bok{background:rgba(146,64,14,.12);color:#92400E;}' +
-      '#ilyk-compat .bx{background:none;border:none;font-size:16px;color:#B45309;padding:0 2px;line-height:1.3;}';
-    document.head.appendChild(css);
-
-    /* ---- 注入 DOM ---- */
-    var bar = document.createElement('div');
-    bar.id = 'ilyk-compat';
-    bar.innerHTML =
-      '<div class="row">' +
-        '<div class="ico">⚠️</div>' +
-        '<div class="txt">' +
-          '<span id="ilyk-compat-msg"></span>' +
-          '<div class="btns">' +
-            '<button class="b7" id="ilyk-compat-7d">7天内不再提示</button>' +
-            '<button class="bok" id="ilyk-compat-ok">知道了</button>' +
-          '</div>' +
-        '</div>' +
-        '<button class="bx" id="ilyk-compat-x" title="关闭">✕</button>' +
-      '</div>';
-
-    function init() {
-      document.body.appendChild(bar);
-      document.getElementById('ilyk-compat-msg').textContent = msg;
-
-      document.getElementById('ilyk-compat-7d').onclick = function () {
-        try { localStorage.setItem(LS_SNOOZE, String(Date.now() + 7 * 86400 * 1000)); } catch (e) {}
-        bar.classList.remove('on');
-      };
-      document.getElementById('ilyk-compat-ok').onclick = function () {
-        try { localStorage.setItem(LS_OFF, '1'); } catch (e) {}
-        bar.classList.remove('on');
-      };
-      document.getElementById('ilyk-compat-x').onclick = function () {
-        try { localStorage.setItem(LS_SNOOZE, String(Date.now() + 7 * 86400 * 1000)); } catch (e) {}
-        bar.classList.remove('on');
-      };
-
-      bar.classList.add('on');
-    }
-
-    if (document.body) init();
-    else document.addEventListener('DOMContentLoaded', init);
-  } catch (e) { /* 任何异常都静默，绝不影响主站运行 */ }
-})();
-</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="<?= $eh($brand['name']) ?>">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="<?= $eh($brand['theme_color']) ?>">
-<link rel="apple-touch-icon" sizes="180x180" href="<?= $eh($brand['logo']) ?>">
-<link rel="icon" href="<?= $eh($brand['logo']) ?>">
-<link rel="shortcut icon" href="<?= $eh($brand['favicon']) ?>">
-<link rel="manifest" href="/manifest.php">
+<style>html,body{background:#F0F2F5}</style>
 <title><?= $eh($brand['name']) ?></title>
 <script>window.__SITE_CONFIG__=<?= json_encode($pubCfg, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;</script>
-<!-- 【提速修复1】Google Fonts 由访客浏览器直连，被墙时 <link rel=stylesheet> 会阻塞首屏渲染造成"白屏半天"。
-     改为非阻塞异步加载：网络通时生效，不通也绝不拖慢打开速度（字体本身有系统字体兜底） -->
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
-<?php /* 玻璃样式库自托管：原先从 jsDelivr 加载，国内经常被重置（ERR_CONNECTION_RESET）；它是阻塞渲染的样式表，卡住就等于白屏。
-          lggc.min.css 放在与本文件同一目录；文件不存在时自动回退到 CDN，不会因为忘了上传而坏掉。 */
-$__lg = __DIR__ . '/lggc.min.css';
-echo is_file($__lg)
-    ? '<link rel="stylesheet" href="lggc.min.css?v=' . filemtime($__lg) . '">'
-    : '<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@guochenwang/lggc@1.0.0/dist/lggc.min.css">'; ?>
 <link rel="stylesheet" href="style.css?v=<?php echo filemtime(__DIR__.'/style.css'); ?>">
 <script>
 /* 【修复】已登录用户进站时，先于首帧渲染隐藏登录页、直接显示聊天界面，
@@ -205,6 +58,19 @@ echo is_file($__lg)
     }catch(e){}
 })();
 </script>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="<?= $eh($brand['name']) ?>">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="<?= $eh($brand['theme_color']) ?>">
+<link rel="apple-touch-icon" sizes="180x180" href="<?= $eh($brand['logo']) ?>">
+<link rel="icon" href="<?= $eh($brand['logo']) ?>">
+<link rel="shortcut icon" href="<?= $eh($brand['favicon']) ?>">
+<link rel="manifest" href="/manifest.php">
+<!-- 【提速修复1】Google Fonts 由访客浏览器直连，被墙时 <link rel=stylesheet> 会阻塞首屏渲染造成"白屏半天"。
+     改为非阻塞异步加载：网络通时生效，不通也绝不拖慢打开速度（字体本身有系统字体兜底） -->
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <!-- 【登录修复·提速修复2】原先 marked / pinyin-pro 用 defer 从 cdn.jsdelivr.net 加载且排在 app.js 之前：
      jsdelivr 在部分网络下连不通时浏览器会一直等待，导致 app.js 永远不执行 → 所有按钮（含登录）无反应，
      表现为"部分浏览器登录不进去 / 加载半天"。现改为：异步多 CDN 依次回退 + 超时跳过，
@@ -251,45 +117,20 @@ echo is_file($__lg)
       }
     } catch (e) {}
   }
-  LIBS.forEach(function (lib) { tryLoad(lib, 0); });
+  function startLibs() { setTimeout(function () { LIBS.forEach(function (lib) { tryLoad(lib, 0); }); }, 120); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLibs);
+  else startLibs();
 })();
 </script>
 <script src="app.js?v=<?php echo filemtime(__DIR__.'/app.js'); ?>" defer onerror="(function(){try{var t=document.getElementById('toast');if(t){t.textContent='脚本 app.js 加载失败：可能被浏览器拦截，请检查广告拦截/网站设定后刷新';t.classList.add('on');}}catch(e){}})()"></script>
 <script src="notice_popup.js?v=<?php echo @filemtime(__DIR__.'/notice_popup.js') ?: time(); ?>" defer></script>
-<style>
-/* FORCE_SETTINGS_CSS */
-#settings-ov .settings-item{display:flex !important;align-items:center !important;gap:12px !important;padding:14px 18px !important;cursor:pointer !important;border-bottom:1px solid #F5F6F8 !important;transition:background .15s !important}
-#settings-ov .settings-item:last-child{border-bottom:none !important}
-#settings-ov .settings-item:active{background:#F8F9FA !important}
-#settings-ov .settings-ico{font-size:20px !important;width:24px !important;text-align:center !important;flex-shrink:0 !important}
-#settings-ov .settings-body{flex:1 !important;min-width:0 !important}
-#settings-ov .settings-title{font-size:14.5px !important;font-weight:700 !important;color:#0A0D14 !important}
-#settings-ov .settings-desc{font-size:11.5px !important;color:#6B7280 !important;margin-top:2px !important}
-#settings-ov .settings-arrow{font-size:20px !important;color:#9CA3AF !important;font-weight:600 !important;flex-shrink:0 !important;margin-left:auto !important}
-/* ============ 服务条款勾选框兼容修复 ============ */
-/* 部分浏览器/样式环境下原生勾选框可能被 reset 隐藏或过小导致点不中，
-   用户勾不上就会一直提示"请先勾选同意"而无法登录。这里强制保证可见、可点 */
-.agree-row{margin:10px 0 2px}
-.agree-label{display:flex;align-items:flex-start;gap:8px;font-size:12px;color:var(--txt2);cursor:pointer;line-height:1.55;-webkit-user-select:none;user-select:none;text-align:left}
-.agree-label input[type="checkbox"]{-webkit-appearance:checkbox;appearance:checkbox;width:16px !important;height:16px !important;min-width:16px;min-height:16px;margin:2px 0 0;padding:0;border:none;background:none;flex-shrink:0;cursor:pointer;accent-color:#07C160}
-.agree-label .tos-link{color:var(--g);cursor:pointer;text-decoration:underline}
-
-/* ============ 个性签名多行显示修复 ============ */
-/* 「我的」页顶部签名：保留换行符，支持多行显示 */
-.pro-bio{white-space:pre-wrap;word-break:break-word}
-/* 个人资料卡里的签名行：多行时左对齐更自然，同样保留换行 */
-#profile-ov .pc-row .vl{white-space:pre-wrap;word-break:break-word}
-#pcard-bio{text-align:left}
-/* 签名详情弹窗（点击签名展开的完整内容）：完整多行展示 */
-.bio-full-txt{white-space:pre-wrap;word-break:break-word;line-height:1.7;padding:4px 0 10px}
-</style>
 </head>
 <body>
 
 <!-- AUTH -->
 <div id="auth">
   <div class="card">
-    <div class="logo-icon"><img src="<?= $eh($brand['logo']) ?>" alt="<?= $eh($brand['name']) ?>" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div>
+    <div class="logo-icon"><img src="<?= $eh($brand['logo']) ?>" alt="<?= $eh($brand['name']) ?>" decoding="async" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div>
     <div class="logo-title"><?= $eh($brand['name']) ?></div>
     <div class="logo-sub"><?= $eh($brand['subtitle']) ?></div>
     <div class="atabs">
@@ -355,7 +196,7 @@ echo is_file($__lg)
 <div id="app">
   <div class="sidebar">
     <div class="sb-top">
-      <div class="sb-brand"><div class="icon"><img src="<?= $eh($brand['logo']) ?>" alt="" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div><div class="bname"><?= $eh($brand['name']) ?></div></div>
+      <div class="sb-brand"><div class="icon"><img src="<?= $eh($brand['logo']) ?>" alt="" decoding="async" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div><div class="bname"><?= $eh($brand['name']) ?></div></div>
       <div class="sb-me" id="sb-me-btn">
         <div id="sb-av" style="width:34px;height:34px;font-size:15px;border-radius:8px;flex-shrink:0"></div>
         <div><div class="sn" id="sb-name">-</div><div class="ss" id="sb-id">-</div></div>
@@ -375,58 +216,9 @@ echo is_file($__lg)
         <div class="pane cl-panel" id="cl-panel">
           <div class="ph">
             <div class="ph-brand">
-                <img class="ph-logo" src="<?= $eh($brand['logo']) ?>" alt="" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'">
+                <img class="ph-logo" src="<?= $eh($brand['logo']) ?>" alt="" decoding="async" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'">
                 <h2>消息</h2>
             </div>
-            <style>
-                        /* 右上角"＋"更多菜单：样式随 HTML 一并注入，不依赖主样式表，确保任何情况下都生效 */
-                        #top-add-wrap{position:relative;flex-shrink:0}
-                        #top-add-btn{width:34px;height:34px;border:none;border-radius:10px;background:linear-gradient(135deg,#07C160,#06AD56);color:#fff;font-size:20px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 3px 10px rgba(7,193,96,.3)}
-                        #top-add-btn:active{opacity:.85}
-                        #top-add-menu{display:none;position:absolute;top:calc(100% + 8px);right:0;background:#fff;border:1px solid var(--border,#E5E7EB);border-radius:12px;box-shadow:0 12px 36px rgba(0,0,0,.16);padding:5px;min-width:150px;z-index:9999}
-                        #top-add-menu.on{display:block}
-                        .ta-item{display:flex;align-items:center;gap:9px;width:100%;border:none;background:none;padding:11px 12px;font-size:13.5px;font-weight:600;color:var(--txt,#0A0D14);cursor:pointer;border-radius:8px;text-align:left;font-family:inherit;white-space:nowrap}
-                        .ta-item:active{background:#F0F2F5}
-                        .ta-ico{font-size:17px;line-height:1}
-                        /* ====== 【iOS 26 水玻璃】顶部"＋"按钮 · 现代模式覆盖 ====== */
-                        html[data-ui="modern"] #top-add-wrap{position:relative}
-                        html[data-ui="modern"] #top-add-btn{
-                            position:relative;overflow:hidden;
-                            background:linear-gradient(150deg,rgba(255,255,255,.36),rgba(255,255,255,.05)) !important;
-                            border:1px solid rgba(255,255,255,.72) !important;
-                            border-radius:50% !important;
-                            color:#1E1348 !important;
-                            font-weight:800 !important;
-                            backdrop-filter:blur(32px) saturate(210%) !important;
-                            -webkit-backdrop-filter:blur(32px) saturate(210%) !important;
-                            box-shadow:
-                                inset 0 1px 0 rgba(255,255,255,.98),
-                                inset 0 -1px 0 rgba(255,255,255,.20),
-                                0 6px 22px rgba(31,38,135,.24) !important;
-                            text-shadow:0 1px 0 rgba(255,255,255,.60);
-                        }
-                        html[data-ui="modern"] #top-add-btn::before{
-                            content:'';position:absolute;inset:0;border-radius:50%;pointer-events:none;
-                            background:radial-gradient(120% 90% at 50% 0%,rgba(255,255,255,.55),rgba(255,255,255,0) 65%);
-                        }
-                        html[data-ui="modern"] #top-add-btn:active{
-                            transform:scale(.92);opacity:1;
-                            box-shadow:
-                                inset 0 2px 10px rgba(79,70,229,.22),
-                                0 3px 10px rgba(31,38,135,.14) !important;
-                        }
-                        html[data-ui="modern"] #top-add-menu{
-                            background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(240,242,255,.46)) !important;
-                            border:1px solid rgba(255,255,255,.78) !important;
-                            backdrop-filter:blur(34px) saturate(190%) !important;
-                            -webkit-backdrop-filter:blur(34px) saturate(190%) !important;
-                            box-shadow:
-                                inset 0 1px 0 rgba(255,255,255,.98),
-                                0 18px 48px rgba(23,12,64,.40) !important;
-                        }
-                        html[data-ui="modern"] .ta-item{color:#150E36 !important;font-weight:800 !important}
-                        html[data-ui="modern"] .ta-item:active{background:rgba(129,140,248,.20) !important}
-                        </style>
                         <div id="top-add-wrap">
                 <button id="top-add-btn" title="更多功能">＋</button>
                 <div id="top-add-menu">
@@ -550,6 +342,14 @@ echo is_file($__lg)
           <button class="bedit" id="edit-btn">编辑</button>
         </div>
         <div class="pwa-box" id="pwa-box"><h4>📱 添加到主屏幕</h4><p>获得原生 App 体验</p><div class="pwa-steps" id="pwa-steps"></div></div>
+        <a class="announce-box" id="android-app-entry" href="download/latest.apk" download="iLykChat-latest.apk" style="display:none;text-decoration:none;background:linear-gradient(135deg,#F0FDF4,#DCFCE7);border-color:#86EFAC">
+          <div class="announce-icon">🤖</div>
+          <div class="announce-body">
+            <div class="announce-title" style="color:#166534">安装 Android 原生客户端</div>
+            <div class="announce-preview" id="android-app-ver" style="color:#15803D">下载最新 APK · 液态玻璃与后台独立保活推送</div>
+          </div>
+          <span style="font-size:12px;font-weight:800;color:#fff;background:linear-gradient(135deg,#07C160,#05A650);padding:6px 12px;border-radius:999px;flex-shrink:0">下载</span>
+        </a>
         <div class="announce-box" id="announce-box" style="display:none">
           <div class="announce-icon">📢</div>
           <div class="announce-body">
@@ -881,7 +681,7 @@ echo is_file($__lg)
 <!-- 关于 -->
 <div class="ov" id="about-ov"><div class="modal" style="text-align:center">
   <div style="padding:16px 0 20px">
-    <div class="logo-icon" style="margin:0 auto 14px"><img src="<?= $eh($brand['logo']) ?>" alt="<?= $eh($brand['name']) ?>" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div>
+    <div class="logo-icon" style="margin:0 auto 14px"><img src="<?= $eh($brand['logo']) ?>" alt="<?= $eh($brand['name']) ?>" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div>
     <div style="font-size:20px;font-weight:800"><?= $eh($brand['name']) ?></div>
     <div style="font-size:13px;color:var(--txt2);margin-top:6px;font-weight:600">版本 <?= $eh($brand['version']) ?></div>
     <div style="font-size:11.5px;color:var(--txt3);margin-top:14px;line-height:1.7">
@@ -1142,6 +942,135 @@ echo is_file($__lg)
 
 <script>
 /* ============================================================
+   浏览器兼容性提示（独立脚本，不依赖 app.js / 任何库，老内核可执行）
+   - Chromium 内核 < 87  → 提示渲染可能异常
+   - iOS < 15.4          → 提示渲染可能异常
+   - iOS 15.4 ~ 16.3     → 提示无法离线推送
+   - IE / 旧 Edge        → 提示不支持
+   用户可选「7天内不再提示」或「知道了」永久关闭
+   ============================================================ */
+(function () {
+  'use strict';
+  try {
+    var LS_OFF = 'ilyk_compat_off';       // 永久关闭标记
+    var LS_SNOOZE = 'ilyk_compat_snooze'; // 7 天免打扰截止时间戳
+    if (localStorage.getItem(LS_OFF) === '1') return;
+    var snooze = parseInt(localStorage.getItem(LS_SNOOZE) || '0', 10);
+    if (snooze && Date.now() < snooze) return;
+
+    var ua = navigator.userAgent || '';
+    if (/bot|spider|crawl|headless/i.test(ua)) return;
+
+    var msg = '';
+
+    /* ---- IE / 旧 Edge：完全不支持 ---- */
+    if (/MSIE|Trident/.test(ua)) {
+      msg = '你的浏览器（IE / 旧版 Edge）已不受支持，无法正常使用本站。请更换最新版 Chrome 或 Edge 浏览器。';
+    }
+    /* ---- iOS / iPadOS（含 iPad 桌面 UA 探测）---- */
+    else if (/iPhone|iPod|iPad/.test(ua)
+      || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      var m = ua.match(/OS (\d+)_(\d+)(?:_(\d+))?/);
+      if (m) {
+        var iv = parseInt(m[1], 10) * 100 + parseInt(m[2] || '0', 10); // 16_4 -> 1604
+        if (iv < 1504) {
+          msg = '检测到你的 iOS 系统版本较低，页面可能无法正常渲染。建议升级系统后使用 Safari，或安装最新版 Chrome。';
+        } else if (iv < 1604) {
+          msg = '检测到你的 iOS 版本低于 16.4：页面可正常使用，但无法接收离线消息推送。如需推送，请升级系统，并将本站「添加到主屏幕」后开启通知。';
+        }
+      }
+    }
+    /* ---- Chromium 内核（Chrome / 新 Edge / 国产套壳浏览器）---- */
+    else {
+      var cv = 0;
+      var ed = ua.match(/Edg(?:e|A|iOS)?\/(\d+)\./);   // Edge 用自己的版本号
+      var ch = ua.match(/(?:Chrome|Chromium)\/(\d+)\./); // 其它套壳读真实内核版本
+      if (ed) cv = parseInt(ed[1], 10);
+      else if (ch) cv = parseInt(ch[1], 10);
+
+      if (cv && cv < 87) {
+        msg = '检测到你的浏览器内核版本过低（Chromium ' + cv + '），页面可能无法正常渲染、部分功能不可用。建议升级浏览器，或换用最新版 Chrome / Edge。';
+      }
+      /* 可选：87 ~ 107 给个温和提示（把注释去掉即启用）
+      else if (cv && cv < 108) {
+        msg = '你的浏览器版本稍旧，绝大部分功能可正常使用，个别细节显示可能略有偏差，建议有空时升级浏览器。';
+      }
+      */
+      else if (!cv) {
+        /* ---- Firefox 兜底 ---- */
+        var fv = parseInt((ua.match(/Firefox\/(\d+)/) || [])[1] || '0', 10);
+        if (fv && fv < 63) {
+          msg = '检测到你的 Firefox 版本过低，页面布局可能异常。建议升级到最新版 Firefox。';
+        }
+      }
+    }
+
+    if (!msg) return;
+
+    /* ---- 注入样式 ---- */
+    var css = document.createElement('style');
+    css.textContent =
+      '#ilyk-compat{position:fixed;top:0;left:0;right:0;z-index:2147483000;' +
+      'background:linear-gradient(135deg,#FFF7E6,#FFFBEB);border-bottom:1px solid #FDE68A;' +
+      'box-shadow:0 4px 16px rgba(0,0,0,.12);' +
+      'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;' +
+      'color:#92400E;font-size:13px;line-height:1.5;' +
+      'padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;display:none;}' +
+      '#ilyk-compat.on{display:block;}' +
+      '#ilyk-compat .row{max-width:720px;margin:0 auto;display:flex;align-items:flex-start;gap:10px;}' +
+      '#ilyk-compat .ico{font-size:18px;flex-shrink:0;line-height:1.3;}' +
+      '#ilyk-compat .txt{flex:1;min-width:0;font-weight:600;word-break:break-word;}' +
+      '#ilyk-compat .btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;}' +
+      '#ilyk-compat button{border:none;border-radius:8px;padding:6px 14px;font-size:12.5px;' +
+      'font-weight:700;cursor:pointer;font-family:inherit;}' +
+      '#ilyk-compat .b7{background:#92400E;color:#fff;}' +
+      '#ilyk-compat .bok{background:rgba(146,64,14,.12);color:#92400E;}' +
+      '#ilyk-compat .bx{background:none;border:none;font-size:16px;color:#B45309;padding:0 2px;line-height:1.3;}';
+    document.head.appendChild(css);
+
+    /* ---- 注入 DOM ---- */
+    var bar = document.createElement('div');
+    bar.id = 'ilyk-compat';
+    bar.innerHTML =
+      '<div class="row">' +
+        '<div class="ico">⚠️</div>' +
+        '<div class="txt">' +
+          '<span id="ilyk-compat-msg"></span>' +
+          '<div class="btns">' +
+            '<button class="b7" id="ilyk-compat-7d">7天内不再提示</button>' +
+            '<button class="bok" id="ilyk-compat-ok">知道了</button>' +
+          '</div>' +
+        '</div>' +
+        '<button class="bx" id="ilyk-compat-x" title="关闭">✕</button>' +
+      '</div>';
+
+    function init() {
+      document.body.appendChild(bar);
+      document.getElementById('ilyk-compat-msg').textContent = msg;
+
+      document.getElementById('ilyk-compat-7d').onclick = function () {
+        try { localStorage.setItem(LS_SNOOZE, String(Date.now() + 7 * 86400 * 1000)); } catch (e) {}
+        bar.classList.remove('on');
+      };
+      document.getElementById('ilyk-compat-ok').onclick = function () {
+        try { localStorage.setItem(LS_OFF, '1'); } catch (e) {}
+        bar.classList.remove('on');
+      };
+      document.getElementById('ilyk-compat-x').onclick = function () {
+        try { localStorage.setItem(LS_SNOOZE, String(Date.now() + 7 * 86400 * 1000)); } catch (e) {}
+        bar.classList.remove('on');
+      };
+
+      bar.classList.add('on');
+    }
+
+    if (document.body) init();
+    else document.addEventListener('DOMContentLoaded', init);
+  } catch (e) { /* 任何异常都静默，绝不影响主站运行 */ }
+})();
+</script>
+<script>
+/* ============================================================
    【登录看门狗 · 修复 Via 等精简浏览器点登录毫无反应】
    app.js 末尾会设置 window.__APP_READY__ = true。
    页面加载完成后检测：若脚本没有执行完（无就绪标记）且登录按钮
@@ -1173,6 +1102,442 @@ echo is_file($__lg)
   }
   if(document.readyState==='complete')setTimeout(fix,1200);
   else window.addEventListener('load',function(){setTimeout(fix,1200);});
+})();
+</script>
+<script>
+/* ============================================================
+   安卓端 App 下载引导弹窗（仅在 Android 浏览器弹出，iOS / 桌面端完全不触发）
+   - 响应式自适应布局（clamp + dvh + 内部滚动更新日志，小屏/短屏/大屏均完整展示）
+   - 自动读取 download/version.txt JSON（含 mirrors），并发 CORS HEAD 测速优选最快 CDN
+   - 支持手动切换线路、重新测速、以及「我的 → 安装 Android 原生客户端」点击呼出
+   - 支持「3天内不再提示」与「不再提示」
+   ============================================================ */
+(function(){
+  'use strict';
+  try{
+    var ua=navigator.userAgent||'';
+    if(/bot|spider|crawl|headless/i.test(ua))return;
+    /* 仅限 Android 设备，严格排除 iPhone / iPad / iPod / macOS / Windows / 桌面端 */
+    var isAndroid=/Android/i.test(ua)&&!/iPhone|iPad|iPod|Macintosh/i.test(ua);
+    if(!isAndroid)return;
+
+    var LS_OFF='ilyk_android_app_dl_off';
+    var LS_SNOOZE='ilyk_android_app_dl_snooze';
+    var skipPopup=(localStorage.getItem(LS_OFF)==='1');
+    var sn=parseInt(localStorage.getItem(LS_SNOOZE)||'0',10);
+    if(sn&&Date.now()<sn)skipPopup=true;
+
+    var brand=(window.__SITE_CONFIG__&&window.__SITE_CONFIG__.brand)||{};
+    var siteName=brand.name||'iLykChat';
+    var siteLogo=brand.logo||'logo.jpeg';
+    var ORIGIN_URL='download/latest.apk';
+    var GH_REPO='iLyktop/iLykChat-Releases';
+
+    var state={
+      ver:'',
+      notes:'',
+      originUrl:ORIGIN_URL,
+      mirrors:[],
+      results:[],
+      selectedUrl:ORIGIN_URL,
+      selectedName:'源站保底',
+      probing:false,
+      manualPicked:false,
+      loaded:false
+    };
+
+    function escHtml(s){
+      return String(s||'').replace(/[&<>"']/g,function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+      });
+    }
+
+    function buildDefaultMirrors(verTag,origin){
+      var ref=verTag||'main';
+      var rawBase='https://raw.githubusercontent.com/'+GH_REPO+'/'+ref+'/iLykChat.apk';
+      return [
+        {name:'jsDelivr (Fastly)',url:'https://fastly.jsdelivr.net/gh/'+GH_REPO+'@'+ref+'/iLykChat.apk'},
+        {name:'jsDelivr (Gcore)',url:'https://gcore.jsdelivr.net/gh/'+GH_REPO+'@'+ref+'/iLykChat.apk'},
+        {name:'jsDelivr (CF)',url:'https://testingcf.jsdelivr.net/gh/'+GH_REPO+'@'+ref+'/iLykChat.apk'},
+        {name:'jsDelivr (默认)',url:'https://cdn.jsdelivr.net/gh/'+GH_REPO+'@'+ref+'/iLykChat.apk'},
+        {name:'GitHub 加速 (gh-proxy)',url:'https://gh-proxy.com/'+rawBase},
+        {name:'GitHub 直连',url:rawBase},
+        {name:'源站保底 (Serv00)',url:origin||ORIGIN_URL}
+      ];
+    }
+
+    function dedupeMirrors(list){
+      var seen={},out=[];
+      for(var i=0;i<list.length;i++){
+        var it=list[i];
+        if(!it||!it.url||seen[it.url])continue;
+        seen[it.url]=1;
+        out.push({name:String(it.name||('备用线路 '+(out.length+1))),url:String(it.url)});
+      }
+      return out;
+    }
+
+    function showMeEntry(extraText){
+      var el=document.getElementById('android-app-entry');
+      if(el){
+        el.style.display='flex';
+        el.setAttribute('href',state.selectedUrl||ORIGIN_URL);
+        if(!el.getAttribute('data-ilyk-bound')){
+          el.setAttribute('data-ilyk-bound','1');
+          el.addEventListener('click',function(e){
+            e.preventDefault();
+            openModal(true);
+          });
+        }
+      }
+      var sub=document.getElementById('android-app-ver');
+      if(sub){
+        var base=state.ver?('最新版本 '+state.ver):'下载最新 APK';
+        sub.textContent=base+(extraText?' · '+extraText:' · 自动优选高速线路');
+      }
+    }
+
+    function parseVer(raw){
+      var t=(raw||'').trim();
+      var res={ver:'',notes:'',originUrl:ORIGIN_URL,mirrors:[]};
+      if(!t)return res;
+      if(t.charAt(0)==='{'){
+        try{
+          var j=JSON.parse(t);
+          var v=String(j.version||j.version_name||'').trim();
+          if(v&&v.charAt(0)!=='v'&&v.charAt(0)!=='V')v='v'+v;
+          res.ver=v;
+          res.notes=String(j.notes||'').trim();
+          if(j.url)res.originUrl=String(j.url).trim();
+          if(Object.prototype.toString.call(j.mirrors)==='[object Array]'&&j.mirrors.length){
+            var mList=[];
+            for(var i=0;i<j.mirrors.length;i++){
+              var m=j.mirrors[i];
+              if(typeof m==='string')mList.push({name:'备用线路 '+(i+1),url:m});
+              else if(m&&m.url)mList.push({name:m.name||('备用线路 '+(i+1)),url:m.url});
+            }
+            res.mirrors=mList;
+          }
+          if(!res.mirrors.length)res.mirrors=buildDefaultMirrors(v,res.originUrl);
+          else{
+            res.mirrors.push({name:'源站保底 (Serv00)',url:res.originUrl});
+          }
+          res.mirrors=dedupeMirrors(res.mirrors);
+          return res;
+        }catch(e){}
+      }
+      var lines=t.replace(/\r\n/g,'\n').split('\n').map(function(x){return x.trim();}).filter(Boolean);
+      var v0=lines[0]||'';
+      if(v0&&!/^\d+(\.\d+)*(-[0-9A-Za-z.-]+)?$/.test(v0.replace(/^[vV]/,'')))return res;
+      if(v0&&v0.charAt(0)!=='v'&&v0.charAt(0)!=='V')v0='v'+v0;
+      res.ver=v0;
+      var noteLines=[];
+      for(var k=1;k<lines.length;k++){
+        if(/^https?:\/\/|^\//i.test(lines[k]))res.originUrl=lines[k];
+        else noteLines.push(lines[k]);
+      }
+      res.notes=noteLines.join('\n');
+      res.mirrors=dedupeMirrors(buildDefaultMirrors(v0,res.originUrl));
+      return res;
+    }
+
+    function ensureStyle(){
+      if(document.getElementById('ilyk-apk-style'))return;
+      var css=document.createElement('style');
+      css.id='ilyk-apk-style';
+      css.textContent=
+        '#ilyk-apk-ov{position:fixed;inset:0;z-index:2147482000;background:rgba(10,13,20,.48);'
+        +'backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);'
+        +'display:flex;align-items:center;justify-content:center;'
+        +'padding:clamp(8px,2.5vw,18px);box-sizing:border-box;overflow:hidden;'
+        +'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;}'
+        +'#ilyk-apk-card{width:min(360px,100%);max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);'
+        +'display:flex;flex-direction:column;overflow:hidden;'
+        +'background:rgba(255,255,255,.97);border:1px solid rgba(255,255,255,.92);'
+        +'border-radius:clamp(16px,4vw,22px);'
+        +'padding:clamp(12px,2.8vh,20px) clamp(12px,3.8vw,18px) clamp(10px,2.2vh,16px);'
+        +'box-shadow:0 20px 50px rgba(15,23,42,.24);text-align:center;color:#0A0D14;'
+        +'position:relative;box-sizing:border-box;}'
+        +'#ilyk-apk-x{position:absolute;top:10px;right:10px;width:28px;height:28px;border:none;'
+        +'border-radius:50%;background:rgba(15,23,42,.06);color:#6B7280;font-size:14px;cursor:pointer;line-height:1;}'
+        +'#ilyk-apk-head{flex-shrink:0;}'
+        +'#ilyk-apk-logo{width:clamp(38px,8.5vh,54px);height:clamp(38px,8.5vh,54px);border-radius:13px;'
+        +'object-fit:cover;box-shadow:0 6px 16px rgba(7,193,96,.22);margin:0 auto clamp(6px,1.4vh,10px);display:block;}'
+        +'#ilyk-apk-title{font-size:clamp(14.5px,3.8vw,17px);font-weight:800;margin:0 0 5px;color:#0A0D14;padding:0 24px;}'
+        +'#ilyk-apk-ver{display:inline-block;font-size:clamp(10.5px,2.8vw,11.5px);font-weight:700;color:#059669;'
+        +'background:rgba(7,193,96,.12);padding:2px 10px;border-radius:999px;margin-bottom:clamp(7px,1.6vh,11px);}'
+        +'#ilyk-apk-desc{flex:1 1 auto;min-height:42px;max-height:clamp(68px,26vh,175px);'
+        +'overflow-y:auto;-webkit-overflow-scrolling:touch;text-align:left;'
+        +'background:#F5F7FA;border:1px solid #EAECEF;border-radius:12px;padding:8px 11px;'
+        +'font-size:clamp(11.5px,3vw,12.5px);line-height:1.55;color:#374151;'
+        +'margin:0 0 clamp(8px,1.8vh,11px);white-space:pre-line;word-break:break-word;}'
+        +'#ilyk-apk-route-bar{flex-shrink:0;text-align:left;margin-bottom:clamp(8px,1.8vh,10px);}'
+        +'#ilyk-apk-route-top{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;}'
+        +'#ilyk-apk-route-status{font-size:11px;font-weight:700;color:#0369A1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+        +'#ilyk-apk-retest{flex-shrink:0;border:none;background:rgba(14,165,233,.12);color:#0284C7;'
+        +'border-radius:999px;font-size:10.5px;font-weight:700;padding:2px 8px;cursor:pointer;}'
+        +'#ilyk-apk-retest:disabled{opacity:.55;cursor:default;}'
+        +'#ilyk-apk-chips{display:flex;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px;scrollbar-width:none;}'
+        +'#ilyk-apk-chips::-webkit-scrollbar{display:none;}'
+        +'.ilyk-chip{flex-shrink:0;border:1px solid #E2E8F0;background:#F8FAFC;color:#334155;'
+        +'border-radius:999px;padding:3px 9px;font-size:10.5px;font-weight:700;cursor:pointer;white-space:nowrap;}'
+        +'.ilyk-chip.ok{border-color:rgba(14,165,233,.35);background:rgba(14,165,233,.08);color:#0369A1;}'
+        +'.ilyk-chip.on{border-color:#07C160;background:#07C160;color:#fff;}'
+        +'.ilyk-chip.err{border-color:#FECACA;background:#FEF2F2;color:#B91C1C;opacity:.78;}'
+        +'#ilyk-apk-foot{flex-shrink:0;}'
+        +'#ilyk-apk-go{display:block;width:100%;box-sizing:border-box;text-decoration:none;'
+        +'background:linear-gradient(135deg,#07C160,#05A650);color:#fff;'
+        +'font-size:clamp(13px,3.5vw,14.5px);font-weight:800;'
+        +'padding:clamp(9px,2vh,12px) 14px;border-radius:12px;'
+        +'box-shadow:0 8px 20px rgba(7,193,96,.26);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+        +'#ilyk-apk-sub{display:flex;justify-content:center;gap:14px;margin-top:clamp(6px,1.4vh,10px);}'
+        +'#ilyk-apk-sub button{background:none;border:none;font-size:12px;color:#6B7280;cursor:pointer;padding:3px 6px;}'
+        +'@media(max-height:540px){#ilyk-apk-logo{display:none;}#ilyk-apk-desc{max-height:92px;}}';
+      document.head.appendChild(css);
+    }
+
+    function updateModalRouteUI(){
+      var go=document.getElementById('ilyk-apk-go');
+      var stEl=document.getElementById('ilyk-apk-route-status');
+      var rtBtn=document.getElementById('ilyk-apk-retest');
+      var chips=document.getElementById('ilyk-apk-chips');
+      if(go){
+        go.setAttribute('href',state.selectedUrl||ORIGIN_URL);
+        var label='立即下载 APK';
+        if(state.selectedName&&state.selectedName!=='源站保底'){
+          label='下载 APK（'+state.selectedName+'）';
+        }
+        go.textContent=label;
+      }
+      if(rtBtn){
+        rtBtn.disabled=state.probing;
+        rtBtn.textContent=state.probing?'测速中…':'🔄 重测';
+      }
+      if(stEl){
+        if(state.probing){
+          stEl.style.color='#0369A1';
+          stEl.textContent='正在并发测速 '+state.mirrors.length+' 条下载线路…';
+        }else if(state.results.length){
+          var picked=null;
+          for(var i=0;i<state.results.length;i++){
+            if(state.results[i].mirror.url===state.selectedUrl){picked=state.results[i];break;}
+          }
+          if(picked&&picked.ok){
+            stEl.style.color='#059669';
+            stEl.textContent='⚡ '+(state.manualPicked?'已选线路：':'已自动优选：')+picked.mirror.name+' · '+picked.ms+'ms';
+          }else{
+            stEl.style.color='#D97706';
+            stEl.textContent='当前线路：'+state.selectedName;
+          }
+        }else{
+          stEl.style.color='#6B7280';
+          stEl.textContent='已准备 '+state.mirrors.length+' 条备用下载线路';
+        }
+      }
+      if(chips){
+        var list=state.results.length?state.results:state.mirrors.map(function(m){return {mirror:m,pending:true};});
+        var html='';
+        for(var j=0;j<list.length;j++){
+          var item=list[j];
+          var cls='ilyk-chip';
+          var txt=item.mirror.name;
+          if(item.pending){
+            txt+=' …';
+          }else if(item.ok){
+            cls+=' ok';
+            txt+=' '+item.ms+'ms';
+          }else{
+            cls+=' err';
+            txt+=' '+(item.err||'不可用');
+          }
+          if(item.mirror.url===state.selectedUrl)cls+=' on';
+          html+='<button type="button" class="'+cls+'" data-idx="'+j+'">'+escHtml(txt)+'</button>';
+        }
+        chips.innerHTML=html;
+        var btns=chips.querySelectorAll('.ilyk-chip');
+        for(var b=0;b<btns.length;b++){
+          btns[b].addEventListener('click',function(){
+            var idx=parseInt(this.getAttribute('data-idx'),10);
+            var arr=state.results.length?state.results:state.mirrors.map(function(m){return {mirror:m};});
+            var chosen=arr[idx];
+            if(!chosen)return;
+            state.manualPicked=true;
+            state.selectedUrl=chosen.mirror.url;
+            state.selectedName=chosen.mirror.name;
+            showMeEntry('线路：'+state.selectedName);
+            updateModalRouteUI();
+          });
+        }
+      }
+    }
+
+    function probeSingleWeb(mirror){
+      return new Promise(function(resolve){
+        if(typeof fetch!=='function'){
+          resolve({mirror:mirror,ok:false,ms:9999,err:'不支持'});
+          return;
+        }
+        var t0=Date.now();
+        var done=false;
+        var ctrl=(typeof AbortController==='function')?new AbortController():null;
+        var timer=setTimeout(function(){
+          if(done)return;
+          done=true;
+          if(ctrl){try{ctrl.abort();}catch(e){}}
+          resolve({mirror:mirror,ok:false,ms:Date.now()-t0,err:'超时'});
+        },3500);
+        var opts={method:'HEAD',mode:'cors',cache:'no-store'};
+        if(ctrl)opts.signal=ctrl.signal;
+        fetch(mirror.url,opts).then(function(resp){
+          if(done)return;
+          done=true;
+          clearTimeout(timer);
+          var ms=Math.max(1,Date.now()-t0);
+          if(!resp.ok){
+            resolve({mirror:mirror,ok:false,ms:ms,err:'HTTP '+resp.status});
+            return;
+          }
+          var ct=(resp.headers&&resp.headers.get('content-type'))||'';
+          if(/text\/html/i.test(ct)){
+            resolve({mirror:mirror,ok:false,ms:ms,err:'非APK'});
+            return;
+          }
+          var cl=resp.headers?parseInt(resp.headers.get('content-length')||'0',10):0;
+          if(cl>0&&cl<100000){
+            resolve({mirror:mirror,ok:false,ms:ms,err:'异常包'});
+            return;
+          }
+          resolve({mirror:mirror,ok:true,ms:ms,err:''});
+        }).catch(function(){
+          if(done)return;
+          done=true;
+          clearTimeout(timer);
+          resolve({mirror:mirror,ok:false,ms:Math.max(1,Date.now()-t0),err:'不可达'});
+        });
+      });
+    }
+
+    function probeMirrorsWeb(forceReset){
+      if(state.probing||!state.mirrors.length)return;
+      if(forceReset)state.manualPicked=false;
+      state.probing=true;
+      updateModalRouteUI();
+      var tasks=[];
+      for(var i=0;i<state.mirrors.length;i++){
+        tasks.push(probeSingleWeb(state.mirrors[i]));
+      }
+      Promise.all(tasks).then(function(arr){
+        arr.sort(function(a,b){
+          if(a.ok!==b.ok)return a.ok?-1:1;
+          return a.ms-b.ms;
+        });
+        state.results=arr;
+        state.probing=false;
+        var best=null;
+        for(var k=0;k<arr.length;k++){
+          if(arr[k].ok){best=arr[k];break;}
+        }
+        if(best&&!state.manualPicked){
+          state.selectedUrl=best.mirror.url;
+          state.selectedName=best.mirror.name;
+          showMeEntry(best.mirror.name+' '+best.ms+'ms');
+        }else if(!best&&!state.manualPicked){
+          state.selectedUrl=state.originUrl||ORIGIN_URL;
+          state.selectedName='源站保底 (Serv00)';
+          showMeEntry('源站下载');
+        }
+        updateModalRouteUI();
+      }).catch(function(){
+        state.probing=false;
+        updateModalRouteUI();
+      });
+    }
+
+    function openModal(forceOpen){
+      showMeEntry('');
+      if(!forceOpen&&skipPopup)return;
+      if(document.getElementById('ilyk-apk-ov')){
+        updateModalRouteUI();
+        return;
+      }
+      ensureStyle();
+      var ov=document.createElement('div');
+      ov.id='ilyk-apk-ov';
+      var verLabel=state.ver?('最新版本 '+escHtml(state.ver)):'原生 Android 客户端';
+      var descText=state.notes?escHtml(state.notes):'原生液态玻璃界面 · 后台独立保活推送\n聊天记录极速缓存 · 应用内多线路自动更新';
+      ov.innerHTML=
+        '<div id="ilyk-apk-card">'
+        +'<button id="ilyk-apk-x" type="button" aria-label="关闭">✕</button>'
+        +'<div id="ilyk-apk-head">'
+        +'<img id="ilyk-apk-logo" src="'+escHtml(siteLogo)+'" alt="App Logo">'
+        +'<div id="ilyk-apk-title">下载 '+escHtml(siteName)+' 安卓客户端</div>'
+        +'<div id="ilyk-apk-ver">'+verLabel+'</div>'
+        +'</div>'
+        +'<div id="ilyk-apk-desc">'+descText+'</div>'
+        +'<div id="ilyk-apk-route-bar">'
+        +'<div id="ilyk-apk-route-top">'
+        +'<span id="ilyk-apk-route-status">准备测速下载线路…</span>'
+        +'<button id="ilyk-apk-retest" type="button">🔄 重测</button>'
+        +'</div>'
+        +'<div id="ilyk-apk-chips"></div>'
+        +'</div>'
+        +'<div id="ilyk-apk-foot">'
+        +'<a id="ilyk-apk-go" href="'+escHtml(state.selectedUrl)+'" download="iLykChat-latest.apk">立即下载安装 APK</a>'
+        +'<div id="ilyk-apk-sub">'
+        +'<button id="ilyk-apk-3d" type="button">3天内不再提示</button>'
+        +'<button id="ilyk-apk-off" type="button">不再提示</button>'
+        +'</div>'
+        +'</div>'
+        +'</div>';
+      document.body.appendChild(ov);
+
+      function close(){if(ov&&ov.parentNode)ov.parentNode.removeChild(ov);}
+      ov.addEventListener('click',function(e){if(e.target===ov)close();});
+      var bx=document.getElementById('ilyk-apk-x'); if(bx)bx.onclick=close;
+      var rt=document.getElementById('ilyk-apk-retest'); if(rt)rt.onclick=function(){probeMirrorsWeb(true);};
+      var b3=document.getElementById('ilyk-apk-3d');
+      if(b3)b3.onclick=function(){try{localStorage.setItem(LS_SNOOZE,String(Date.now()+3*86400000));}catch(e){}close();};
+      var bo=document.getElementById('ilyk-apk-off');
+      if(bo)bo.onclick=function(){try{localStorage.setItem(LS_OFF,'1');}catch(e){}close();};
+
+      updateModalRouteUI();
+      if(!state.results.length&&!state.probing){
+        probeMirrorsWeb(false);
+      }
+    }
+
+    function applyParsed(p){
+      state.loaded=true;
+      state.ver=p.ver||'';
+      state.notes=p.notes||'';
+      state.originUrl=p.originUrl||ORIGIN_URL;
+      state.mirrors=(p.mirrors&&p.mirrors.length)?p.mirrors:dedupeMirrors(buildDefaultMirrors(p.ver,state.originUrl));
+      state.selectedUrl=state.mirrors[0]?state.mirrors[0].url:state.originUrl;
+      state.selectedName=state.mirrors[0]?state.mirrors[0].name:'源站保底 (Serv00)';
+      showMeEntry('');
+      openModal(false);
+    }
+
+    function boot(){
+      state.mirrors=dedupeMirrors(buildDefaultMirrors('',ORIGIN_URL));
+      showMeEntry('');
+      var ts='?t='+Date.now();
+      var done=false;
+      function finish(p){if(done)return;done=true;applyParsed(p);}
+      if(typeof fetch==='function'){
+        fetch('download/version.txt'+ts,{cache:'no-store'})
+          .then(function(r){return r.ok?r.text():fetch('version.txt'+ts,{cache:'no-store'}).then(function(r2){return r2.ok?r2.text():'';});})
+          .then(function(txt){finish(parseVer(txt));})
+          .catch(function(){finish({ver:'',notes:'',originUrl:ORIGIN_URL,mirrors:buildDefaultMirrors('',ORIGIN_URL)});});
+        setTimeout(function(){finish({ver:'',notes:'',originUrl:ORIGIN_URL,mirrors:buildDefaultMirrors('',ORIGIN_URL)});},1800);
+      }else{
+        finish({ver:'',notes:'',originUrl:ORIGIN_URL,mirrors:buildDefaultMirrors('',ORIGIN_URL)});
+      }
+    }
+
+    if(document.readyState==='complete')setTimeout(boot,700);
+    else window.addEventListener('load',function(){setTimeout(boot,700);});
+  }catch(e){}
 })();
 </script>
 </body>

@@ -940,10 +940,13 @@ function showApp(){
   loadChats();
   connectSSE();
   checkPushStatus();
-  /* 非首屏数据延迟加载：优先保证会话列表尽快出现，减少首屏并发请求争抢带宽 */
+  /* 非首屏数据错峰加载：优先保证 /api/me 与 /api/chats 尽快返回，减少并发争抢 PHP worker */
   setTimeout(function(){
-    loadReqs();loadGInvites();loadFriends();loadBlocked();loadAnnounce();
-  }, 200);
+    loadReqs();loadGInvites();loadFriends();
+  }, 250);
+  setTimeout(function(){
+    loadBlocked();loadAnnounce();
+  }, 600);
 }
 async function refreshMe(){
   var d=await call('/api/me');
@@ -2756,56 +2759,8 @@ function siteBase(){
   return location.origin+p;
 }
 
-/* ===== 我的二维码：内容 = {站点}/qr.php?id=<我的账号ID> ===== */
-function drawQrInto(box,text){
-  if(window.qrcode){
-    try{
-      var qr=qrcode(0,'M');qr.addData(text);qr.make();
-      box.innerHTML=qr.createSvgTag({cellSize:5,margin:2,scalable:true});
-      return;
-    }catch(e){}
-  }
-  var tries=0;
-  var t=setInterval(function(){
-    tries++;
-    if(window.qrcode){
-      clearInterval(t);
-      try{var qr2=qrcode(0,'M');qr2.addData(text);qr2.make();box.innerHTML=qr2.createSvgTag({cellSize:5,margin:2,scalable:true});}
-      catch(e){box.innerHTML='<div style="font-size:12px;color:#9CA3AF">二维码生成失败</div>';}
-      return;
-    }
-    if(tries>40){clearInterval(t);box.innerHTML='<div style="font-size:12px;color:#9CA3AF">二维码组件加载失败<br>请检查网络后重试</div>';}
-  },250);
-}
-function openMyQr(){
-  var u=S.user;
-  if(!u){toast('请先登录');return;}
-  var box=document.getElementById('myqr-box');
-  if(!box){toast('二维码弹窗缺失：index.php 的弹窗补丁没打上');return;}
-  box.innerHTML='<div class="ldots"><span></span><span></span><span></span></div>';
-  document.getElementById('myqr-name').textContent=u.username||'';
-  document.getElementById('myqr-id').textContent='@'+(u.account_id||'');
-  openOv('myqr-ov');
-  drawQrInto(box,siteBase()+'qr.php?id='+encodeURIComponent(u.account_id||''));
-}
-
-/* ===== 扫一扫（html5-qrcode，支持 QR / 条形码等常见码制） ===== */
+/* ===== 扫一扫（html5-qrcode，支持 QR / 条形码等常见码制；openMyQr / openScan 入口实现见文件末尾 ILYK_QR_V4） ===== */
 var _scan=null,_scanOpening=false,_scanDone=false;
-function openScan(){
-  var ov=document.getElementById('scan-ov');
-  if(!ov){toast('扫码弹窗缺失：index.php 的弹窗补丁没打上');return;}
-  openOv('scan-ov');
-  _scanDone=false;
-  var tip=document.getElementById('scan-tip');
-  if(!tip)return;
-  tip.textContent='正在准备摄像头…';
-  (function wait(tries){
-    if(window.Html5Qrcode){startScan(tip);return;}
-    tries++;
-    if(tries>40){tip.textContent='扫码组件加载失败，请检查网络后重试';return;}
-    setTimeout(function(){wait(tries);},250);
-  })(0);
-}
 function startScan(tip){
   if(_scanOpening)return;
   _scanOpening=true;
