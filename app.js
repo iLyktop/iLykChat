@@ -2368,18 +2368,113 @@ function compressImage(file){
     img.src=url;
   });
 }
-/* 私聊/群聊发图：先弹选择框（压缩图 / 原图） */
-async function sendImg(file){
-  if(!file||!S.cur)return;
-  if(file.size>32*1024*1024){toast('图片不能超过32MB');return;}
-  S._pendingImgFile=file;
+/* 私聊/群聊发图：支持单张/多张与 Ctrl+V 粘贴，先弹预览选择框（压缩图 / 原图） */
+var _icPreviewUrls=[];
+var _icMaxBatch=9;
+function icClearPreviews(){
+  _icPreviewUrls.forEach(function(u){try{URL.revokeObjectURL(u);}catch(e){}});
+  _icPreviewUrls=[];
+  var box=document.getElementById('ic-preview');
+  if(box)box.innerHTML='';
+}
+function icCloseModal(){
+  icClearPreviews();
+  S._pendingImgFile=null;
+  S._pendingImgFiles=[];
+  closeOv('img-choice-ov');
+}
+function icRenderChoice(){
+  var files=S._pendingImgFiles||[];
+  if(!files.length){icCloseModal();return;}
+  S._pendingImgFile=files[0];
+  var titleEl=document.getElementById('ic-title');
+  var box=document.getElementById('ic-preview');
+  var fastBtn=document.getElementById('ic-fast');
+  var rawBtn=document.getElementById('ic-raw');
+  var fromPaste=!!S._pendingImgFromPaste;
+  icClearPreviews();
+  var n=files.length;
+  var totalBytes=files.reduce(function(sum,f){return sum+(f.size||0);},0);
+  if(titleEl){
+    if(n===1)titleEl.textContent=fromPaste?'📋 发送粘贴的图片':'🖼️ 发送图片';
+    else titleEl.textContent=(fromPaste?'📋 发送粘贴的 ':'🖼️ 发送 ')+n+' 张图片';
+  }
+  if(fastBtn)fastBtn.textContent=n===1?'⚡ 压缩图发送（推荐）':('⚡ 全部压缩发送（'+n+'张）');
+  if(rawBtn)rawBtn.textContent=n===1?'📁 原图发送':('📁 全部原图发送（'+n+'张）');
+  if(box){
+    if(n===1){
+      var f=files[0];
+      var u='';
+      try{u=URL.createObjectURL(f);_icPreviewUrls.push(u);}catch(e){}
+      var nm=f.name||'图片';
+      box.innerHTML='<div class="ic-single">'+
+        (u?'<img src="'+esc(u)+'" alt="">':'')+
+        '<div class="ic-meta">'+esc(nm)+' · '+UF.fmtBytes(f.size||0)+'</div>'+
+      '</div>';
+    }else{
+      var html='<div class="ic-grid">';
+      files.forEach(function(f,idx){
+        var u='';
+        try{u=URL.createObjectURL(f);_icPreviewUrls.push(u);}catch(e){}
+        html+='<div class="ic-thumb">'+
+          (u?'<img src="'+esc(u)+'" alt="">':'')+
+          '<button type="button" class="ic-thumb-del" data-ic-del="'+idx+'" title="移除">×</button>'+
+        '</div>';
+      });
+      html+='</div><div class="ic-grid-meta">共 '+n+' 张 · 总大小 '+UF.fmtBytes(totalBytes)+'（将按顺序依次发送）</div>';
+      box.innerHTML=html;
+    }
+  }
+}
+function isImgFile(f){
+  if(!f)return false;
+  if(f.type&&f.type.indexOf('image/')===0)return true;
+  return /\.(png|jpe?g|gif|webp|bmp|svg|heic|heif)$/i.test(f.name||'');
+}
+async function sendImg(input,opts){
+  if(!input||!S.cur)return;
+  var arr=Array.isArray(input)?input:(input instanceof FileList?Array.prototype.slice.call(input):[input]);
+  var valid=[],skippedOversize=0,skippedType=0;
+  arr.forEach(function(f){
+    if(!isImgFile(f)){skippedType++;return;}
+    if(f.size>32*1024*1024){skippedOversize++;return;}
+    valid.push(f);
+  });
+  if(skippedOversize)toast('有 '+skippedOversize+' 张图片超过 32MB，已跳过');
+  if(!valid.length){
+    if(!skippedOversize&&skippedType)toast('请选择图片文件');
+    return;
+  }
+  if(valid.length>_icMaxBatch){
+    toast('单次最多发送 '+_icMaxBatch+' 张图片，已选取前 '+_icMaxBatch+' 张');
+    valid=valid.slice(0,_icMaxBatch);
+  }
+  S._pendingImgFiles=valid;
+  S._pendingImgFile=valid[0];
+  S._pendingImgFromPaste=!!(opts&&opts.fromPaste);
+  icRenderChoice();
   openOv('img-choice-ov');
 }
-async function doSendImg(file,original){
-  if(!file||!S.cur)return;
+async function doSendImgs(files,original){
+  if(!files||!files.length||!S.cur)return;
   var cur=S.cur,isG=S.isGroup;
+  var batch=files.slice();
+  if(batch.length===1){
+    await doSendImg(batch[0],original,null,cur,isG);
+    return;
+  }
   var label=original?'聊天原图':'聊天图片';
-  var task=UF.start(file,label);
+  var queued=batch.map(function(f){return {file:f,task:UF.queue(f,label)};});
+  for(var i=0;i<queued.length;i++){
+    await doSendImg(queued[i].file,original,queued[i].task,cur,isG);
+  }
+}
+async function doSendImg(file,original,existingTask,targetCur,targetIsG){
+  var cur=targetCur||S.cur;
+  var isG=(typeof targetIsG==='boolean')?targetIsG:S.isGroup;
+  if(!file||!cur)return;
+  var label=original?'聊天原图':'聊天图片';
+  var task=existingTask||UF.start(file,label);
   try{
     var res=await uploadWithThumb(file,original,task);
     if(!res||!res.url){task.fail('图片上传失败');toast('图片上传失败');return;}
@@ -2830,9 +2925,66 @@ document.getElementById('txta').addEventListener('input',function(){
 });
 document.getElementById('upload-btn').onclick=function(){document.getElementById('img-file').click();};
 document.getElementById('img-file').onchange=function(e){
-  if(e.target.files[0])sendImg(e.target.files[0]);
+  var files=Array.prototype.slice.call(e.target.files||[]);
   e.target.value='';
+  if(files.length)sendImg(files);
 };
+/* ===== Ctrl+V 粘贴图片直发（单图/多图自动弹出发送选项与预览） ===== */
+(function(){
+  function extractPastedImages(cd){
+    var imgs=[];
+    if(!cd)return imgs;
+    var items=cd.items;
+    if(items&&items.length){
+      for(var i=0;i<items.length;i++){
+        var it=items[i];
+        if(it&&it.kind==='file'&&it.type&&it.type.indexOf('image/')===0){
+          var f=it.getAsFile();
+          if(f)imgs.push(f);
+        }
+      }
+    }
+    if(!imgs.length&&cd.files&&cd.files.length){
+      for(var j=0;j<cd.files.length;j++){
+        if(isImgFile(cd.files[j]))imgs.push(cd.files[j]);
+      }
+    }
+    return imgs;
+  }
+  function hasRichTextCopy(cd,target){
+    if(!cd)return false;
+    var isTextEl=target&&(target.tagName==='TEXTAREA'||target.tagName==='INPUT'||target.isContentEditable);
+    if(!isTextEl)return false;
+    var plain='';
+    var hasHtml=false;
+    try{plain=(cd.getData('text/plain')||'').trim();}catch(e){}
+    if(cd.types){
+      for(var i=0;i<cd.types.length;i++){
+        if(cd.types[i]==='text/html'){hasHtml=true;break;}
+      }
+    }
+    return !!plain&&hasHtml;
+  }
+  document.addEventListener('paste',function(e){
+    if(!S.token)return;
+    var cd=e.clipboardData||window.clipboardData;
+    var imgs=extractPastedImages(cd);
+    if(!imgs.length)return;
+    if(hasRichTextCopy(cd,e.target))return;
+    var aiOv=document.getElementById('ai-ov');
+    if(aiOv&&aiOv.classList.contains('on')){
+      e.preventDefault();
+      aiUploadImg(imgs[0]);
+      return;
+    }
+    /* 有其他弹窗打开时不要劫持粘贴事件 */
+    if(document.querySelector('.ov.on'))return;
+    if(S.tab==='chats'&&S.cur){
+      e.preventDefault();
+      sendImg(imgs,{fromPaste:true});
+    }
+  });
+})();
 document.getElementById('chat-set-btn').onclick=function(){ if(S.cur){refreshChatFlagBtns();openOv('chat-set-ov');} };
 document.getElementById('cs-pin').onclick=toggleChatPin;
 document.getElementById('cs-mute').onclick=toggleChatMute;
@@ -3427,21 +3579,47 @@ document.getElementById('imgview-ov').onclick=function(e){if(e.target===this){iv
   var sb=document.getElementById('imgview-save');
   if(sb)sb.onclick=function(e){e.stopPropagation();ivSaveImage();};
 })();
-/* ===== 发图方式选择弹窗（压缩图 / 原图）：弹窗不存在时动态创建，无需改 HTML ===== */
+/* ===== 发图方式选择弹窗（预览 + 压缩图 / 原图，支持多图）：弹窗不存在时动态创建 ===== */
 (function(){
   if(document.getElementById('img-choice-ov'))return;
   var ov=document.createElement('div');
   ov.className='ov';ov.id='img-choice-ov';
-  ov.innerHTML='<div class="modal"><h3>🖼️ 发送图片</h3>'+
-    '<div class="hint" style="margin-bottom:14px;line-height:1.6">压缩图：自动压缩到 1MB 以内，发送更快、更省流量（推荐）。<br>原图：保留最高画质，大图较慢。</div>'+
-    '<div class="mfoot">'+
-    '<button class="bsave" id="ic-fast">⚡ 压缩图发送（推荐）</button>'+
-    '<button class="bcancel" id="ic-raw">📁 原图发送</button>'+
+  ov.innerHTML='<div class="modal"><h3 id="ic-title">🖼️ 发送图片</h3>'+
+    '<div class="ic-preview" id="ic-preview"></div>'+
+    '<div class="hint" style="line-height:1.6">压缩图：自动压缩到 1MB 以内，发送更快、更省流量（推荐）。<br>原图：保留最高画质，大图较慢。</div>'+
+    '<div class="ic-actions">'+
+      '<div class="ic-row">'+
+        '<button class="bsave" id="ic-fast" type="button">⚡ 压缩图发送（推荐）</button>'+
+        '<button class="bcancel" id="ic-raw" type="button">📁 原图发送</button>'+
+      '</div>'+
+      '<button class="ic-cancel" id="ic-cancel" type="button">取消</button>'+
     '</div></div>';
   document.body.appendChild(ov);
-  document.getElementById('ic-fast').onclick=function(){closeOv('img-choice-ov');doSendImg(S._pendingImgFile,false);};
-  document.getElementById('ic-raw').onclick=function(){closeOv('img-choice-ov');doSendImg(S._pendingImgFile,true);};
-  ov.onclick=function(e){if(e.target===this)closeOv('img-choice-ov');};
+  var pv=document.getElementById('ic-preview');
+  if(pv)pv.onclick=function(e){
+    var del=e.target&&e.target.closest?e.target.closest('[data-ic-del]'):null;
+    if(!del)return;
+    var idx=parseInt(del.getAttribute('data-ic-del'),10);
+    if(!isNaN(idx)&&Array.isArray(S._pendingImgFiles)){
+      S._pendingImgFiles.splice(idx,1);
+      icRenderChoice();
+    }
+  };
+  document.getElementById('ic-fast').onclick=function(){
+    var files=(S._pendingImgFiles||[]).slice();
+    icCloseModal();
+    if(files.length)doSendImgs(files,false);
+  };
+  document.getElementById('ic-raw').onclick=function(){
+    var files=(S._pendingImgFiles||[]).slice();
+    icCloseModal();
+    if(files.length)doSendImgs(files,true);
+  };
+  document.getElementById('ic-cancel').onclick=icCloseModal;
+  ov.onclick=function(e){if(e.target===this)icCloseModal();};
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&ov.classList.contains('on'))icCloseModal();
+  });
 })();
 document.getElementById('imgview-recall').onclick=function(e){
   e.stopPropagation();

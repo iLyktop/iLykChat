@@ -286,8 +286,8 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
   <button id="quote-cancel" title="取消引用">✕</button>
 </div>
 <div class="cinput">
-              <input type="file" id="img-file" accept="image/*" style="display:none">
-              <button class="upbtn" id="upload-btn" title="发送图片">🖼️</button>
+              <input type="file" id="img-file" accept="image/*" multiple style="display:none">
+              <button class="upbtn" id="upload-btn" title="发送图片（支持多选 / Ctrl+V 粘贴）">🖼️</button>
               <textarea class="txta" id="txta" placeholder="输入消息…" rows="1"></textarea>
               <button class="sbtn" id="send-btn">&#10148;</button>
             </div>

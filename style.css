@@ -1362,3 +1362,25 @@ html[data-ui="modern"] .uf-tab-arrow{color:rgba(21,14,54,.48)}
 @media (prefers-reduced-motion:reduce){.uf-card,.uf-tab,.uf-total-fill,.uf-bar-fill,.uf-ring-fg{transition:none !important}
 .uf-wrap.is-active .uf-ico svg,.uf-wrap.is-active .uf-ring-ico,.uf-warn-dot,.uf-wrap.is-active .uf-total-fill::after{animation:none !important}
 }
+
+/* ========== 发送图片选择弹窗（预览单图/多图 + Ctrl+V 粘贴） ========== */
+#img-choice-ov .modal{max-width:440px}
+.ic-preview{margin:10px 0 12px}
+.ic-single{display:flex;flex-direction:column;align-items:center;gap:8px;padding:10px;border-radius:12px;background:#F3F4F6}
+.ic-single img{max-width:100%;max-height:220px;border-radius:8px;object-fit:contain;display:block;box-shadow:0 2px 10px rgba(0,0,0,.08)}
+.ic-meta{font-size:11.5px;color:var(--txt2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ic-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:240px;overflow-y:auto;padding:8px;border-radius:12px;background:#F3F4F6}
+.ic-thumb{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;background:#E5E7EB}
+.ic-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.ic-thumb-del{position:absolute;top:4px;right:4px;width:20px;height:20px;border:none;border-radius:50%;background:rgba(0,0,0,.6);color:#fff;font-size:12px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.ic-thumb-del:hover{background:rgba(229,57,53,.92)}
+.ic-grid-meta{font-size:11.5px;color:var(--txt2);margin-top:6px;text-align:center}
+#img-choice-ov .ic-actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+#img-choice-ov .ic-row{display:flex;gap:9px}
+#img-choice-ov .ic-cancel{width:100%;height:36px;background:transparent;border:1px solid var(--border);border-radius:9px;font-size:13px;font-weight:600;color:var(--txt2);cursor:pointer;font-family:inherit}
+#img-choice-ov .ic-cancel:hover{background:#F3F4F6;color:var(--txt)}
+html[data-ui="modern"] .ic-single,html[data-ui="modern"] .ic-grid{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.68)}
+html[data-ui="modern"] .ic-meta,html[data-ui="modern"] .ic-grid-meta{color:rgba(21,14,54,.64)}
+html[data-ui="modern"] #img-choice-ov .ic-cancel{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.72);color:rgba(21,14,54,.72)}
+html[data-ui="modern"] #img-choice-ov .ic-cancel:hover{background:rgba(255,255,255,.72);color:#150E36}
+
