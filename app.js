@@ -962,6 +962,8 @@ async function doLogout(){
   S_Moments.data=[];S_Moments.bg='';AI.msgs=[];
   CAP.login='';CAP.reg='';CAP.pub='';
   document.documentElement.classList.remove('chat-open');
+  if(typeof setChatMax==='function')setChatMax(false);
+  else document.documentElement.classList.remove('chat-max');
   CACHE.clearAll();
   /* localStorage 被禁用/受限时也不让登出流程报错中断 */
   try{localStorage.removeItem('chat_tok');localStorage.removeItem('chat_usr');}catch(e){}
@@ -2519,6 +2521,56 @@ function openImgView(src,recallMid,thumbSrc){
   }
   iv.src=thumb;
 }
+async function ivSaveImage(){
+  var btn=document.getElementById('imgview-save');
+  var iv=document.getElementById('imgview-img');
+  var target=IV.objUrl||IV.url||(iv&&iv.src)||'';
+  if(!target){toast('暂无可保存的图片');return;}
+  if(btn){btn.disabled=true;btn.textContent='保存中…';}
+  var triggerDownload=function(href,ext){
+    var a=document.createElement('a');
+    a.href=href;
+    a.download='iLykChat_'+Date.now()+'.'+(ext||'jpg');
+    a.rel='noopener';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function(){if(a.parentNode)a.parentNode.removeChild(a);},200);
+  };
+  var extFromType=function(ct,url){
+    ct=String(ct||'').toLowerCase();
+    if(ct.indexOf('png')>-1)return 'png';
+    if(ct.indexOf('webp')>-1)return 'webp';
+    if(ct.indexOf('gif')>-1)return 'gif';
+    if(ct.indexOf('bmp')>-1)return 'bmp';
+    var m=String(url||'').match(/\.([a-z0-9]{2,5})(?:[?#]|$)/i);
+    if(m&&/^(jpg|jpeg|png|webp|gif|bmp)$/i.test(m[1]))return m[1].toLowerCase()==='jpeg'?'jpg':m[1].toLowerCase();
+    return 'jpg';
+  };
+  try{
+    if(IV.objUrl){
+      triggerDownload(IV.objUrl,extFromType('',IV.url));
+      toast('已开始保存图片');
+    }else if(/^data:image\//i.test(target)){
+      triggerDownload(target,extFromType(target,''));
+      toast('已开始保存图片');
+    }else{
+      var res=await fetch(target,{credentials:'same-origin'});
+      if(!res.ok)throw new Error('HTTP '+res.status);
+      var blob=await res.blob();
+      var ct=blob.type||res.headers.get('Content-Type')||'';
+      if(ct.indexOf('text/html')>-1||ct.indexOf('json')>-1)throw new Error('非图片响应');
+      var u=URL.createObjectURL(blob);
+      triggerDownload(u,extFromType(ct,target));
+      setTimeout(function(){try{URL.revokeObjectURL(u);}catch(e){}},15000);
+      toast('已开始保存图片');
+    }
+  }catch(e){
+    try{window.open(IV.url||target,'_blank','noopener');toast('已在新页面打开，可长按或右键保存');}
+    catch(e2){toast('保存失败，请长按图片保存');}
+  }finally{
+    if(btn){btn.disabled=false;btn.textContent='💾 保存图片';}
+  }
+}
 
 /* ===== 群聊 ===== */
 async function createGroup(){
@@ -2640,7 +2692,63 @@ document.getElementById('ru-cap').addEventListener('keydown',function(e){if(e.ke
 bindGenderToggle('rg','rg-custom');
 bindGenderToggle('eg','eg-custom');
 
-document.getElementById('n-chats').onclick=function(){switchTab('chats');};
+/* ===== 桌面端：侧边栏折叠/展开固定 + 单聊窗口放大 ===== */
+function setChatMax(on){
+  var root=document.documentElement;
+  var next=!!on&&!mob();
+  root.classList.toggle('chat-max',next);
+  var btn=document.getElementById('chat-expand-btn');
+  if(btn){
+    btn.textContent=next?'🗗':'⛶';
+    btn.title=next?'还原双栏会话视图':'放大聊天窗口';
+  }
+}
+(function initDesktopLayoutControls(){
+  var root=document.documentElement;
+  var sb=document.getElementById('sidebar');
+  var sbBtn=document.getElementById('sb-toggle-btn');
+  var sbIco=document.getElementById('sb-toggle-ico');
+  var sbTxt=document.getElementById('sb-toggle-txt');
+  var syncSbPin=function(pinned){
+    root.classList.toggle('sb-pinned',!!pinned);
+    if(sbIco)sbIco.textContent=pinned?'«':'»';
+    if(sbTxt)sbTxt.textContent=pinned?'收起侧栏':'固定展开';
+    if(sbBtn)sbBtn.title=pinned?'收起侧边栏（悬停可临时展开）':'展开并固定侧边栏';
+  };
+  var initPinned=false;
+  try{initPinned=localStorage.getItem('ilyk_sb_pinned')==='1';}catch(e){}
+  syncSbPin(initPinned);
+  if(sbBtn){
+    sbBtn.onclick=function(e){
+      e.stopPropagation();
+      var next=!root.classList.contains('sb-pinned');
+      syncSbPin(next);
+      try{localStorage.setItem('ilyk_sb_pinned',next?'1':'0');}catch(err){}
+      if(sb){
+        if(!next)sb.classList.add('sb-just-collapsed');
+        else sb.classList.remove('sb-just-collapsed');
+      }
+    };
+  }
+  if(sb){
+    sb.addEventListener('mouseleave',function(){sb.classList.remove('sb-just-collapsed');});
+  }
+  var expBtn=document.getElementById('chat-expand-btn');
+  if(expBtn){
+    expBtn.onclick=function(e){
+      e.stopPropagation();
+      setChatMax(!root.classList.contains('chat-max'));
+    };
+  }
+  window.addEventListener('resize',function(){
+    if(mob()&&root.classList.contains('chat-max'))setChatMax(false);
+  });
+})();
+
+document.getElementById('n-chats').onclick=function(){
+  if(S.tab==='chats'&&document.documentElement.classList.contains('chat-max'))setChatMax(false);
+  switchTab('chats');
+};
 document.getElementById('n-contacts').onclick=function(){switchTab('contacts');};
 document.getElementById('n-moments').onclick=function(){switchTab('moments');};
 document.getElementById('n-me').onclick=function(){switchTab('me');};
@@ -3312,10 +3420,12 @@ async function subscribePush() {
 
 /* 点击大图遮罩关闭；点击图片或撤回按钮不关闭；关闭时中止原图加载并释放内存 */
 document.getElementById('imgview-ov').onclick=function(e){if(e.target===this){ivReset();closeOv('imgview-ov');}};
-/* 「查看原图」按钮 */
+/* 「查看原图」&「保存图片」按钮 */
 (function(){
   var ob=document.getElementById('imgview-orig');
   if(ob)ob.onclick=function(e){e.stopPropagation();ivLoadOriginal();};
+  var sb=document.getElementById('imgview-save');
+  if(sb)sb.onclick=function(e){e.stopPropagation();ivSaveImage();};
 })();
 /* ===== 发图方式选择弹窗（压缩图 / 原图）：弹窗不存在时动态创建，无需改 HTML ===== */
 (function(){
@@ -3770,8 +3880,17 @@ var BGB=(function(){
     }catch(e){}
   }
   function tryLoad(url,done){
-    var im=new Image();im.crossOrigin='anonymous';
-    im.onload=function(){done(im);};im.onerror=function(){done(null);};
+    var im=new Image(),finished=false;
+    var timer=setTimeout(function(){
+      if(finished)return;
+      finished=true;
+      im.onload=null;im.onerror=null;
+      try{im.src='';}catch(e){}
+      done(null);
+    },6000);
+    im.crossOrigin='anonymous';
+    im.onload=function(){if(finished)return;finished=true;clearTimeout(timer);done(im);};
+    im.onerror=function(){if(finished)return;finished=true;clearTimeout(timer);done(null);};
     im.src=url;
   }
   function settle(ok){loading=false;var f=cbs.splice(0);f.forEach(function(c){c(ok);});}

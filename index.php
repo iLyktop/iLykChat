@@ -79,14 +79,10 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
 <link rel="icon" href="<?= $eh($brand['logo']) ?>">
 <link rel="shortcut icon" href="<?= $eh($brand['favicon']) ?>">
 <link rel="manifest" href="/manifest.php">
-<!-- 【提速修复1】Google Fonts 由访客浏览器直连，被墙时 <link rel=stylesheet> 会阻塞首屏渲染造成"白屏半天"。
-     改为非阻塞异步加载：网络通时生效，不通也绝不拖慢打开速度（字体本身有系统字体兜底） -->
-<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<noscript><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
-<!-- 【登录修复·提速修复2】原先 marked / pinyin-pro 用 defer 从 cdn.jsdelivr.net 加载且排在 app.js 之前：
-     jsdelivr 在部分网络下连不通时浏览器会一直等待，导致 app.js 永远不执行 → 所有按钮（含登录）无反应，
-     表现为"部分浏览器登录不进去 / 加载半天"。现改为：异步多 CDN 依次回退 + 超时跳过，
-     全部失败也只降级不影响主程序（app.js 内部对 marked / pinyin 均有空值降级判断） -->
+<!-- 【防卡死修复】移除静态 Google Fonts <link>：即使 media="print"，在国内被墙时仍会拖住 window.onload，
+     导致浏览器地址栏进度条长期卡在「网页正在加载」。直接使用 PingFang SC / Microsoft YaHei / system-ui 系统字体栈。 -->
+<!-- 【登录修复·提速修复2】marked / pinyin-pro 改为 load 之后多 CDN 依次回退 + 超时跳过，
+     不拖住浏览器加载进度条，全部失败也只降级不影响主程序 -->
 <script>
 (function () {
   'use strict';
@@ -105,12 +101,12 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
     if (ci >= CDN_LIST.length) return;       /* 全部 CDN 失败：静默降级，不阻塞任何功能 */
     var s = document.createElement('script');
     var finished = false;
-    var timer = setTimeout(function () {     /* 6 秒连不上就换下一个 CDN，避免无限等待 */
+    var timer = setTimeout(function () {     /* 5 秒连不上就换下一个 CDN，避免无限等待 */
       if (finished) return;
       finished = true;
       try { s.parentNode.removeChild(s); } catch (e) {}
       tryLoad(lib, ci + 1);
-    }, 6000);
+    }, 5000);
     s.onload = function () { if (finished) return; finished = true; clearTimeout(timer); afterLib(lib); };
     s.onerror = function () {
       if (finished) return;
@@ -129,9 +125,17 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
       }
     } catch (e) {}
   }
-  function startLibs() { setTimeout(function () { LIBS.forEach(function (lib) { tryLoad(lib, 0); }); }, 120); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startLibs);
-  else startLibs();
+  var started = false;
+  function startLibs() {
+    if (started) return;
+    started = true;
+    LIBS.forEach(function (lib) { tryLoad(lib, 0); });
+  }
+  if (document.readyState === 'complete') setTimeout(startLibs, 200);
+  else {
+    window.addEventListener('load', function () { setTimeout(startLibs, 200); });
+    setTimeout(startLibs, 2500);
+  }
 })();
 </script>
 <script src="<?= $eh($assetUrl('app.js')) ?>" defer onerror="(function(){try{var t=document.getElementById('toast');if(t){t.textContent='脚本 app.js 加载失败：可能被浏览器拦截，请检查广告拦截/网站设定后刷新';t.classList.add('on');}}catch(e){}})()"></script>
@@ -206,19 +210,25 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
 
 <!-- APP -->
 <div id="app">
-  <div class="sidebar">
+  <div class="sidebar" id="sidebar">
     <div class="sb-top">
-      <div class="sb-brand"><div class="icon"><img src="<?= $eh($brand['logo']) ?>" alt="" decoding="async" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div><div class="bname"><?= $eh($brand['name']) ?></div></div>
-      <div class="sb-me" id="sb-me-btn">
+      <div class="sb-brand" title="<?= $eh($brand['name']) ?>"><div class="icon"><img src="<?= $eh($brand['logo']) ?>" alt="" decoding="async" onerror="this.onerror=null;this.src='<?= $eh($brand['favicon']) ?>'"></div><div class="bname"><?= $eh($brand['name']) ?></div></div>
+      <div class="sb-me" id="sb-me-btn" title="个人中心">
         <div id="sb-av" style="width:34px;height:34px;font-size:15px;border-radius:8px;flex-shrink:0"></div>
-        <div><div class="sn" id="sb-name">-</div><div class="ss" id="sb-id">-</div></div>
+        <div class="sb-me-txt"><div class="sn" id="sb-name">-</div><div class="ss" id="sb-id">-</div></div>
       </div>
     </div>
     <div class="sb-nav">
-      <div class="ni on" id="n-chats"><span class="ico">💬</span><span>消 息</span></div>
-      <div class="ni" id="n-contacts"><span class="ico">👥</span><span>通讯录</span><span class="badge" id="sb-badge" style="display:none">0</span></div>
-      <div class="ni" id="n-moments"><span class="ico">🌐</span><span>朋友圈</span></div>
-      <div class="ni" id="n-me"><span class="ico">👤</span><span>我 的</span></div>
+      <div class="ni on" id="n-chats" title="消息"><span class="ico">💬</span><span class="ni-txt">消 息</span></div>
+      <div class="ni" id="n-contacts" title="通讯录"><span class="ico">👥</span><span class="ni-txt">通讯录</span><span class="badge" id="sb-badge" style="display:none">0</span></div>
+      <div class="ni" id="n-moments" title="朋友圈"><span class="ico">🌐</span><span class="ni-txt">朋友圈</span></div>
+      <div class="ni" id="n-me" title="我的"><span class="ico">👤</span><span class="ni-txt">我 的</span></div>
+    </div>
+    <div class="sb-foot">
+      <button type="button" class="sb-toggle-btn" id="sb-toggle-btn" title="展开并固定侧边栏" aria-label="展开或收起侧边栏">
+        <span class="ico" id="sb-toggle-ico">»</span>
+        <span class="ni-txt" id="sb-toggle-txt">固定展开</span>
+      </button>
     </div>
   </div>
   <div style="flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden">
@@ -263,8 +273,9 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
                 <div class="chead-sub" id="ch-sub"></div>
               </div>
               <div class="chat-acts">
-    <button class="cab" id="chat-set-btn" title="会话设置">⚙️</button>
-</div>
+                <button class="cab chat-expand-btn" id="chat-expand-btn" type="button" title="放大聊天窗口" aria-label="放大或还原聊天窗口">⛶</button>
+                <button class="cab" id="chat-set-btn" title="会话设置">⚙️</button>
+              </div>
             </div>
             <div class="cmsgs" id="cmsgs"></div>
 <div class="quote-bar" id="quote-bar" style="display:none">
@@ -917,7 +928,10 @@ header("Expires: Wed, 11 Jan 1984 05:00:00 GMT");
       z-index:10;flex-shrink:0;-webkit-tap-highlight-color:transparent;">✕</button>
   <div class="imgview-actions">
     <div id="imgview-progress"><div id="imgview-progress-bar"></div></div>
-    <button id="imgview-orig" type="button">🔍 查看原图</button>
+    <div class="imgview-btn-row">
+      <button id="imgview-orig" type="button">🔍 查看原图</button>
+      <button id="imgview-save" type="button">💾 保存图片</button>
+    </div>
   </div>
 </div>
 

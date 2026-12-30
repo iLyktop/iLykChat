@@ -50,7 +50,7 @@ function jwt_secret(): string {
 }
 
 function jwt_ttl(): int {
-    return site_setting_int('jwt_ttl_days', 7, 1, 365) * 86400;
+    return site_setting_int('jwt_ttl_days', 90, 1, 365) * 86400;
 }
 
 function app_page_size(): int {
