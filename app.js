@@ -2811,22 +2811,41 @@ function setChatMax(on){
     if(sbBtn)sbBtn.title=pinned?'收起侧边栏（悬停可临时展开）':'展开并固定侧边栏';
   };
   var initPinned=false;
+  var sbOpenTimer=0,sbCloseTimer=0;
+  var clearSbTimers=function(){
+    if(sbOpenTimer){clearTimeout(sbOpenTimer);sbOpenTimer=0;}
+    if(sbCloseTimer){clearTimeout(sbCloseTimer);sbCloseTimer=0;}
+  };
   try{initPinned=localStorage.getItem('ilyk_sb_pinned')==='1';}catch(e){}
   syncSbPin(initPinned);
   if(sbBtn){
     sbBtn.onclick=function(e){
       e.stopPropagation();
+      clearSbTimers();
       var next=!root.classList.contains('sb-pinned');
       syncSbPin(next);
       try{localStorage.setItem('ilyk_sb_pinned',next?'1':'0');}catch(err){}
-      if(sb){
-        if(!next)sb.classList.add('sb-just-collapsed');
-        else sb.classList.remove('sb-just-collapsed');
-      }
+      if(sb)sb.classList.remove('sb-hover-open');
     };
   }
   if(sb){
-    sb.addEventListener('mouseleave',function(){sb.classList.remove('sb-just-collapsed');});
+    sb.addEventListener('mouseenter',function(){
+      if(mob()||root.classList.contains('sb-pinned'))return;
+      if(sbCloseTimer){clearTimeout(sbCloseTimer);sbCloseTimer=0;}
+      if(sb.classList.contains('sb-hover-open'))return;
+      sbOpenTimer=setTimeout(function(){
+        sbOpenTimer=0;
+        if(!mob()&&!root.classList.contains('sb-pinned'))sb.classList.add('sb-hover-open');
+      },180);
+    });
+    sb.addEventListener('mouseleave',function(){
+      if(sbOpenTimer){clearTimeout(sbOpenTimer);sbOpenTimer=0;}
+      if(!sb.classList.contains('sb-hover-open'))return;
+      sbCloseTimer=setTimeout(function(){
+        sbCloseTimer=0;
+        sb.classList.remove('sb-hover-open');
+      },120);
+    });
   }
   var expBtn=document.getElementById('chat-expand-btn');
   if(expBtn){
@@ -2836,7 +2855,11 @@ function setChatMax(on){
     };
   }
   window.addEventListener('resize',function(){
-    if(mob()&&root.classList.contains('chat-max'))setChatMax(false);
+    if(mob()){
+      clearSbTimers();
+      if(sb)sb.classList.remove('sb-hover-open');
+      if(root.classList.contains('chat-max'))setChatMax(false);
+    }
   });
 })();
 

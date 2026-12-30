@@ -181,15 +181,23 @@ body{
 /* ========== 5. 桌面端切换 ========== */
 @media(min-width:769px){
   body{flex-direction:row}
+  #app{
+    position:relative;padding-left:68px;
+    transition:padding-left .22s cubic-bezier(.22,1,.36,1);
+  }
+  html.sb-pinned #app{padding-left:var(--sw)}
   .sidebar{
     display:flex;flex-direction:column;width:68px;background:var(--sbg);flex-shrink:0;
     border-right:1px solid var(--sb2);padding-top:var(--sat);
-    overflow:hidden;position:relative;z-index:30;
-    transition:width .22s cubic-bezier(.22,1,.36,1);
+    overflow:hidden;position:absolute;left:0;top:0;bottom:0;z-index:40;
+    transition:width .22s cubic-bezier(.22,1,.36,1),box-shadow .22s ease,background .22s ease;
   }
   html.sb-pinned .sidebar,
-  .sidebar:hover:not(.sb-just-collapsed){
+  .sidebar.sb-hover-open{
     width:var(--sw);
+  }
+  html:not(.sb-pinned) .sidebar.sb-hover-open{
+    box-shadow:10px 0 32px rgba(0,0,0,.28);
   }
   .sidebar .sb-brand .bname,
   .sidebar .sb-me-txt,
@@ -200,13 +208,12 @@ body{
   html.sb-pinned .sidebar .sb-brand .bname,
   html.sb-pinned .sidebar .sb-me-txt,
   html.sb-pinned .sidebar .ni-txt,
-  .sidebar:hover:not(.sb-just-collapsed) .sb-brand .bname,
-  .sidebar:hover:not(.sb-just-collapsed) .sb-me-txt,
-  .sidebar:hover:not(.sb-just-collapsed) .ni-txt{
+  .sidebar.sb-hover-open .sb-brand .bname,
+  .sidebar.sb-hover-open .sb-me-txt,
+  .sidebar.sb-hover-open .ni-txt{
     opacity:1;max-width:170px;pointer-events:auto;
   }
-  html:not(.sb-pinned) .sidebar:not(:hover) .ni .badge,
-  .sidebar.sb-just-collapsed:not(.sb-force-open) .ni .badge{
+  html:not(.sb-pinned) .sidebar:not(.sb-hover-open) .ni .badge{
     position:absolute;top:4px;right:8px;margin-left:0;font-size:9px;padding:1px 4px;min-width:14px;
   }
   .mob-nav{display:none}
@@ -744,6 +751,7 @@ html[data-ui="modern"] .card{background:linear-gradient(160deg,rgba(255,255,255,
 html[data-ui="modern"] .logo-title{color:#150E36 !important}
 html[data-ui="modern"] .logo-sub{color:rgba(21,14,54,.62) !important}
 html[data-ui="modern"] .sidebar{background:linear-gradient(160deg,rgba(28,18,72,.50),rgba(15,10,42,.42)) !important;backdrop-filter:blur(30px) saturate(180%) !important;-webkit-backdrop-filter:blur(30px) saturate(180%) !important;border-right:1px solid rgba(255,255,255,.18) !important}
+html[data-ui="modern"]:not(.sb-pinned) .sidebar.sb-hover-open{background:linear-gradient(160deg,rgba(28,18,72,.78),rgba(15,10,42,.72)) !important;box-shadow:12px 0 36px rgba(15,10,42,.34) !important}
 html[data-ui="modern"] .ni{color:rgba(255,255,255,.62) !important}
 html[data-ui="modern"] .ni.on{background:linear-gradient(150deg,rgba(255,255,255,.24),rgba(255,255,255,.08)) !important;color:#EFE9FF !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.42),0 4px 14px rgba(23,12,64,.28) !important}
 html[data-ui="modern"] .ni:hover{background:rgba(255,255,255,.10) !important;color:rgba(255,255,255,.95) !important}
